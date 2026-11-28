@@ -29,6 +29,7 @@ import {
   ISidebarMenuItemType,
   ISidebarMenuOverlayIds,
 } from '@/containers/Dashboard/Sidebar/interfaces';
+import { applyExtensionSidebarItems } from '@/extensions/registry';
 
 export interface SidebarMenuItemPermission {
   subject: string;
@@ -50,7 +51,7 @@ export interface SidebarMenuItem {
   children?: SidebarMenuItem[];
 }
 
-export const SidebarMenu: SidebarMenuItem[] = [
+export const SidebarMenu: SidebarMenuItem[] = applyExtensionSidebarItems([
   // ---------------
   // # Homepage
   // ---------------
@@ -885,4 +886,4 @@ export const SidebarMenu: SidebarMenuItem[] = [
       },
     ],
   },
-];
+]);

@@ -3,6 +3,7 @@ import { lazy } from 'react';
 import intl from 'react-intl-universal';
 import { Features } from '@/constants/features';
 import { RESOURCES_TYPES } from '@/constants/resourcesTypes';
+import { getExtensionRoutes } from '@/extensions/registry';
 
 export const getDashboardRoutes = () => [
   // Accounts.
@@ -1450,6 +1451,8 @@ export const getDashboardRoutes = () => [
     breadcrumb: intl.get('ai_assistant.title'),
     pageTitle: intl.get('ai_assistant.title'),
   },
+  // Extension routes
+  ...getExtensionRoutes(),
   // Homepage
   {
     path: `/`,
