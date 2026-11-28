@@ -51,20 +51,23 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Write lightweight static Dockerfile
+      - name: Prepare static Docker build context
         run: |
-          cat > /tmp/Dockerfile.webapp-static <<'DOCKERFILE'
+          mkdir -p /tmp/webapp-ctx
+          cp -r packages/webapp/dist /tmp/webapp-ctx/dist
+          cp packages/webapp/nginx/sites/default.conf /tmp/webapp-ctx/default.conf
+          cat > /tmp/webapp-ctx/Dockerfile <<'DOCKERFILE'
           FROM nginx:alpine
-          COPY --chown=root:root packages/webapp/nginx/sites/default.conf /etc/nginx/conf.d/default.conf
-          COPY --chown=nginx:nginx packages/webapp/dist /usr/share/nginx/html
+          COPY --chown=root:root default.conf /etc/nginx/conf.d/default.conf
+          COPY --chown=nginx:nginx dist /usr/share/nginx/html
           EXPOSE 80
           DOCKERFILE
 
       - name: Build and push multi-arch webapp image
         uses: docker/build-push-action@v6
         with:
-          context: .
-          file: /tmp/Dockerfile.webapp-static
+          context: /tmp/webapp-ctx
+          file: /tmp/webapp-ctx/Dockerfile
           platforms: linux/amd64,linux/arm64
           push: true
           tags: |
