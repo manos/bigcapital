@@ -1,5 +1,4 @@
 import type { WebappExtension } from '@/extensions/types';
-import { ISidebarMenuItemType } from '@/containers/Dashboard/Sidebar/interfaces';
 import { DashboardPage } from './DashboardPage';
 import { OverviewDashboard } from './OverviewDashboard';
 
@@ -13,19 +12,6 @@ const dashboardExtension: WebappExtension = {
       breadcrumb: 'Dashboard',
       pageTitle: 'Dashboard',
       exact: true,
-    },
-  ],
-  sidebarItems: [
-    {
-      placement: 'after-homepage',
-      order: 1,
-      item: {
-        text: 'Dashboard',
-        type: ISidebarMenuItemType.Link,
-        disabled: false,
-        href: '/dashboard',
-        matchExact: true,
-      },
     },
   ],
   homepage: {

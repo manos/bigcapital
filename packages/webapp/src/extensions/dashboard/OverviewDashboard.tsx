@@ -18,7 +18,7 @@ import {
 export function OverviewDashboard() {
   const organizationName = useCurrentOrganizationName();
   const [period, setPeriod] = useState<DashboardPeriodOption>('this_fiscal_year');
-  const [basis, setBasis] = useState<AccountingBasisOption>('accrual');
+  const [basis, setBasis] = useState<AccountingBasisOption>('cash');
 
   const {
     baseCurrency,
