@@ -42,7 +42,7 @@ export interface SidebarMenuItem {
   disabled?: boolean;
   href?: string;
   matchExact?: boolean;
-  overlayId?: ISidebarMenuOverlayIds;
+  overlayId?: ISidebarMenuOverlayIds | string;
   dialogName?: DialogsName;
   divider?: boolean;
   feature?: string;

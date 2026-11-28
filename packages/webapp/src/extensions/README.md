@@ -4,11 +4,21 @@ Drop a folder into `packages/webapp/src/extensions/<name>/` with an `index.ts` o
 
 Extensions are auto-discovered at build time via Vite's `import.meta.glob` without editing core routes, sidebar menus, or Homepage files.
 
-## Extension Manifest
+## Supported Extension Hooks
+
+- **`routes`**: Register new dashboard routes.
+- **`homepage`**: Register a tab on Homepage (`/`). When no extensions register a homepage view, the stock Homepage renders unchanged.
+- **`sidebarItems`**: Add standalone links (`placement: 'after-homepage' | 'top' | 'bottom'`) or append links into any existing overlay submenu (`placement: 'submenu'`, `parentOverlayId`).
+- **`sidebarSubmenus`**: Add a new slide-out sidebar overlay submenu with grouped links.
+
+## Example
 
 ```tsx
 import type { WebappExtension } from '@/extensions/types';
-import { ISidebarMenuItemType } from '@/containers/Dashboard/Sidebar/interfaces';
+import {
+  ISidebarMenuItemType,
+  ISidebarMenuOverlayIds,
+} from '@/containers/Dashboard/Sidebar/interfaces';
 import { MyPage } from './MyPage';
 
 const extension: WebappExtension = {
@@ -24,7 +34,7 @@ const extension: WebappExtension = {
   ],
   sidebarItems: [
     {
-      placement: 'after-homepage', // 'after-homepage' | 'top' | 'bottom'
+      placement: 'after-homepage',
       order: 10,
       item: {
         text: 'My Page',
@@ -32,6 +42,36 @@ const extension: WebappExtension = {
         href: '/my-page',
         matchExact: true,
       },
+    },
+    {
+      placement: 'submenu',
+      parentOverlayId: ISidebarMenuOverlayIds.Reports,
+      submenuGroupTitle: 'Custom Reports',
+      item: {
+        text: 'My Report',
+        type: ISidebarMenuItemType.Link,
+        href: '/my-page',
+      },
+    },
+  ],
+  sidebarSubmenus: [
+    {
+      id: 'ext:workspace-tools',
+      text: 'Tools',
+      placement: 'after-homepage',
+      order: 20,
+      groups: [
+        {
+          text: 'Custom Views',
+          items: [
+            {
+              text: 'My Page',
+              type: ISidebarMenuItemType.Link,
+              href: '/my-page',
+            },
+          ],
+        },
+      ],
     },
   ],
   homepage: {
