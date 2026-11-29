@@ -1,10 +1,10 @@
-import { useMemo } from 'react';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useCallback, useMemo, useState } from 'react';
+import { useCurrentOrganizationBaseCurrency } from '@/hooks/query';
 import {
   useAuthOrganizationId,
   useAuthToken,
 } from '@/hooks/state/authentication';
-import { useCurrentOrganizationBaseCurrency } from '@/hooks/query';
 
 export type AccountingBasisOption = 'accrual' | 'cash';
 export type DashboardPeriodOption = 'this_fiscal_year' | 'last_fiscal_year';
@@ -162,8 +162,7 @@ export function getPeriodRange(period: DashboardPeriodOption): {
   const year = period === 'this_fiscal_year' ? currentYear : currentYear - 1;
   const pad = (n: number) => String(n).padStart(2, '0');
   const todayStr = `${currentYear}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
-  const asDate =
-    period === 'this_fiscal_year' ? todayStr : `${year}-12-31`;
+  const asDate = period === 'this_fiscal_year' ? todayStr : `${year}-12-31`;
   return {
     year,
     fromDate: `${year}-01-01`,
@@ -174,7 +173,11 @@ export function getPeriodRange(period: DashboardPeriodOption): {
   };
 }
 
-function monthLabelFromPeriod(p: RawPeriodEntry, idx: number, year: number): string {
+function monthLabelFromPeriod(
+  p: RawPeriodEntry,
+  idx: number,
+  year: number,
+): string {
   const iso = p.from_date?.date;
   if (iso) {
     const m = parseInt(iso.slice(5, 7), 10) - 1;
@@ -232,7 +235,10 @@ function extractMonthlySeries(
   }));
 }
 
-function findNode(nodes: RawReportNode[], id: string): RawReportNode | undefined {
+function findNode(
+  nodes: RawReportNode[],
+  id: string,
+): RawReportNode | undefined {
   for (const n of nodes) {
     if (String(n.id) === id) {
       return n;
@@ -281,6 +287,40 @@ export function formatCurrency(
   }
 }
 
+interface RawDashboardOverviewResponse {
+  updated_at?: string;
+  cached?: boolean;
+  accounts?: { accounts?: RawAccount[] };
+  ar_aging?: {
+    data?: {
+      total?: {
+        total?: RawAmountNode;
+        current?: RawAmountNode;
+        aging?: Array<{ total?: RawAmountNode }>;
+      };
+    };
+  };
+  ap_aging?: {
+    data?: {
+      total?: {
+        total?: RawAmountNode;
+        current?: RawAmountNode;
+        aging?: Array<{ total?: RawAmountNode }>;
+      };
+    };
+  };
+  cashflow?: { data?: RawReportNode[] };
+  pnl?: { data?: RawReportNode[] };
+  balance_sheet?: { data?: RawReportNode[] };
+  cash_gl?: {
+    data?: Array<{
+      opening_balance?: RawAmountNode;
+      closing_balance?: RawAmountNode;
+      transactions?: Array<{ debit?: number; credit?: number }>;
+    }>;
+  };
+}
+
 export function useDashboardData(
   period: DashboardPeriodOption,
   basis: AccountingBasisOption,
@@ -288,144 +328,79 @@ export function useDashboardData(
   const token = useAuthToken();
   const orgId = useAuthOrganizationId();
   const baseCurrency = useCurrentOrganizationBaseCurrency() || 'USD';
+  const queryClient = useQueryClient();
   const range = useMemo(() => getPeriodRange(period), [period]);
   const enabled = Boolean(token && orgId);
+  const [isRefreshing, setIsRefreshing] = useState(false);
 
-  const accountsQuery = useQuery({
-    queryKey: ['ext-dashboard', 'accounts', orgId],
-    enabled,
-    queryFn: () =>
-      fetchJson<{ accounts?: RawAccount[] }>('/accounts', token, orgId),
-  });
-
-  const arAgingQuery = useQuery({
-    queryKey: ['ext-dashboard', 'ar-aging', orgId, range.asDate],
-    enabled,
-    queryFn: () =>
-      fetchJson<{
-        data?: {
-          total?: {
-            total?: RawAmountNode;
-            current?: RawAmountNode;
-            aging?: Array<{ total?: RawAmountNode }>;
-          };
-        };
-      }>('/reports/receivable-aging-summary', token, orgId, {
-        as_date: range.asDate,
-      }),
-  });
-
-  const apAgingQuery = useQuery({
-    queryKey: ['ext-dashboard', 'ap-aging', orgId, range.asDate],
-    enabled,
-    queryFn: () =>
-      fetchJson<{
-        data?: {
-          total?: {
-            total?: RawAmountNode;
-            current?: RawAmountNode;
-            aging?: Array<{ total?: RawAmountNode }>;
-          };
-        };
-      }>('/reports/payable-aging-summary', token, orgId, {
-        as_date: range.asDate,
-      }),
-  });
-
-  const cashflowQuery = useQuery({
-    queryKey: ['ext-dashboard', 'cashflow', orgId, range.fromDate, range.toDate],
-    enabled,
-    queryFn: () =>
-      fetchJson<{ data?: RawReportNode[] }>(
-        '/reports/cashflow-statement',
-        token,
-        orgId,
-        {
-          from_date: range.fromDate,
-          to_date: range.toDate,
-          display_columns_type: 'date_periods',
-          display_columns_by: 'month',
-        },
-      ),
-  });
-
-  const pnlQuery = useQuery({
-    queryKey: [
+  const queryKey = useMemo(
+    () => [
       'ext-dashboard',
-      'pnl',
+      'overview',
       orgId,
       range.fromDate,
       range.toDate,
+      range.asDate,
       basis,
     ],
+    [orgId, range.fromDate, range.toDate, range.asDate, basis],
+  );
+
+  const overviewQuery = useQuery({
+    queryKey,
     enabled,
+    staleTime: 5 * 60 * 1000,
     queryFn: () =>
-      fetchJson<{ data?: RawReportNode[] }>(
-        '/reports/profit-loss-sheet',
+      fetchJson<RawDashboardOverviewResponse>(
+        '/dashboard/overview',
         token,
         orgId,
         {
           from_date: range.fromDate,
           to_date: range.toDate,
+          as_date: range.asDate,
           basis,
-          display_columns_type: 'date_periods',
-          display_columns_by: 'month',
         },
       ),
   });
 
-  const balanceSheetQuery = useQuery({
-    queryKey: ['ext-dashboard', 'bs', orgId, range.asDate, basis],
-    enabled,
-    queryFn: () =>
-      fetchJson<{ data?: RawReportNode[] }>(
-        '/reports/balance-sheet',
+  const refresh = useCallback(async () => {
+    if (!enabled || isRefreshing) return;
+    setIsRefreshing(true);
+    try {
+      const fresh = await fetchJson<RawDashboardOverviewResponse>(
+        '/dashboard/overview',
         token,
         orgId,
         {
-          from_date: '2020-01-01',
-          to_date: range.asDate,
+          from_date: range.fromDate,
+          to_date: range.toDate,
+          as_date: range.asDate,
           basis,
+          refresh: 'true',
         },
-      ),
-  });
+      );
+      queryClient.setQueryData(queryKey, fresh);
+    } finally {
+      setIsRefreshing(false);
+    }
+  }, [
+    enabled,
+    isRefreshing,
+    token,
+    orgId,
+    range.fromDate,
+    range.toDate,
+    range.asDate,
+    basis,
+    queryClient,
+    queryKey,
+  ]);
 
-  const cashAccountIds = useMemo(() => {
-    const list = accountsQuery.data?.accounts ?? [];
-    return list
-      .filter((a) => {
-        const t = a.account_type || a.accountType;
-        return t === 'bank' || t === 'cash';
-      })
-      .map((a) => String(a.id));
-  }, [accountsQuery.data]);
-
-  const cashGlQuery = useQuery({
-    queryKey: [
-      'ext-dashboard',
-      'cash-gl',
-      orgId,
-      range.fromDate,
-      range.toDate,
-      cashAccountIds.join(','),
-    ],
-    enabled: enabled && cashAccountIds.length > 0,
-    queryFn: () =>
-      fetchJson<{
-        data?: Array<{
-          opening_balance?: RawAmountNode;
-          closing_balance?: RawAmountNode;
-          transactions?: Array<{ debit?: number; credit?: number }>;
-        }>;
-      }>('/reports/general-ledger', token, orgId, {
-        from_date: range.fromDate,
-        to_date: range.toDate,
-        'accounts_ids[]': cashAccountIds,
-      }),
-  });
+  const data = overviewQuery.data;
 
   const receivables: AgingSummary = useMemo(() => {
-    const t = arAgingQuery.data?.data?.total;
+    const t = data?.ar_aging?.data?.total;
     const total = Number(t?.total?.amount ?? 0);
     const current = Number(t?.current?.amount ?? 0);
     const overdue = (t?.aging ?? []).reduce(
@@ -433,10 +408,10 @@ export function useDashboardData(
       0,
     );
     return { total, current, overdue };
-  }, [arAgingQuery.data]);
+  }, [data?.ar_aging]);
 
   const payables: AgingSummary = useMemo(() => {
-    const t = apAgingQuery.data?.data?.total;
+    const t = data?.ap_aging?.data?.total;
     const total = Number(t?.total?.amount ?? 0);
     const current = Number(t?.current?.amount ?? 0);
     const overdue = (t?.aging ?? []).reduce(
@@ -444,15 +419,15 @@ export function useDashboardData(
       0,
     );
     return { total, current, overdue };
-  }, [apAgingQuery.data]);
+  }, [data?.ap_aging]);
 
   const cashFlow: CashFlowSummary = useMemo(() => {
-    const cfNodes = cashflowQuery.data?.data ?? [];
+    const cfNodes = data?.cashflow?.data ?? [];
     const endNode = findNode(cfNodes, 'CASH_END_PERIOD');
     const beginNode = findNode(cfNodes, 'CASH_BEGINNING_PERIOD');
     const monthly = extractMonthlySeries(endNode, range.year);
 
-    const glAccounts = cashGlQuery.data?.data ?? [];
+    const glAccounts = data?.cash_gl?.data ?? [];
     let opening = Number(beginNode?.total?.amount ?? 0);
     let ending = Number(endNode?.total?.amount ?? 0);
     let incoming = 0;
@@ -476,7 +451,7 @@ export function useDashboardData(
     }
 
     return { opening, incoming, outgoing, ending, monthly };
-  }, [cashflowQuery.data, cashGlQuery.data, range.year]);
+  }, [data?.cashflow, data?.cash_gl, range.year]);
 
   const {
     totalIncome,
@@ -485,7 +460,7 @@ export function useDashboardData(
     monthlyIncomeExpense,
     topExpenses,
   } = useMemo(() => {
-    const nodes = pnlQuery.data?.data ?? [];
+    const nodes = data?.pnl?.data ?? [];
     const incomeNode = findNode(nodes, 'INCOME');
     const otherIncomeNode = findNode(nodes, 'OTHER_INCOME');
     const cogsNode = findNode(nodes, 'COST_OF_GOODS_SOLD');
@@ -524,7 +499,8 @@ export function useDashboardData(
     const rawExpenses: Array<{ name: string; amount: number }> = [];
     if (cogsNode) collectLeafAccounts([cogsNode], rawExpenses);
     if (expensesNode) collectLeafAccounts([expensesNode], rawExpenses);
-    if (otherExpensesNode) collectLeafAccounts([otherExpensesNode], rawExpenses);
+    if (otherExpensesNode)
+      collectLeafAccounts([otherExpensesNode], rawExpenses);
 
     rawExpenses.sort((a, b) => b.amount - a.amount);
     const slices: ExpenseSlice[] = [];
@@ -556,10 +532,10 @@ export function useDashboardData(
       monthlyIncomeExpense: monthly,
       topExpenses: slices,
     };
-  }, [pnlQuery.data, range.year]);
+  }, [data?.pnl, range.year]);
 
   const bankAndCards: BankCardAccount[] = useMemo(() => {
-    const list = accountsQuery.data?.accounts ?? [];
+    const list = data?.accounts?.accounts ?? [];
     const defaultCashSlugs = new Set(['undeposited-funds', 'petty-cash']);
     return list
       .filter((a) => {
@@ -587,10 +563,10 @@ export function useDashboardData(
         currencyCode: a.currency_code || a.currencyCode || baseCurrency,
       }))
       .sort((a, b) => Math.abs(b.balance) - Math.abs(a.balance));
-  }, [accountsQuery.data, baseCurrency]);
+  }, [data?.accounts, baseCurrency]);
 
   const balanceSnapshot: BalanceSnapshot = useMemo(() => {
-    const nodes = balanceSheetQuery.data?.data ?? [];
+    const nodes = data?.balance_sheet?.data ?? [];
     const assetsNode = findNode(nodes, 'ASSETS');
     const liabNode = findNode(nodes, 'LIABILITIES');
     const equityNode = findNode(nodes, 'EQUITY');
@@ -600,14 +576,7 @@ export function useDashboardData(
       equity: Number(equityNode?.total?.amount ?? 0),
       netIncome,
     };
-  }, [balanceSheetQuery.data, netIncome]);
-
-  const isLoading =
-    accountsQuery.isLoading ||
-    arAgingQuery.isLoading ||
-    apAgingQuery.isLoading ||
-    cashflowQuery.isLoading ||
-    pnlQuery.isLoading;
+  }, [data?.balance_sheet, netIncome]);
 
   return {
     baseCurrency,
@@ -622,6 +591,9 @@ export function useDashboardData(
     topExpenses,
     bankAndCards,
     balanceSnapshot,
-    isLoading,
+    updatedAt: data?.updated_at ?? null,
+    isLoading: overviewQuery.isLoading,
+    isRefreshing,
+    refresh,
   };
 }

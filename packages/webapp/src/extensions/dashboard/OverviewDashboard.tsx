@@ -1,8 +1,7 @@
-import React, { useState } from 'react';
 import { Button, ButtonGroup, HTMLSelect, Spinner } from '@blueprintjs/core';
+import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
 import styled from 'styled-components';
-import { useCurrentOrganizationName } from '@/hooks/query';
 import {
   CashFlowAreaChart,
   IncomeExpenseBarChart,
@@ -14,10 +13,31 @@ import {
   formatCurrency,
   useDashboardData,
 } from './useDashboardData';
+import { useCurrentOrganizationName } from '@/hooks/query';
+
+function formatUpdatedAt(iso: string): string {
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return '';
+  const now = new Date();
+  const sameDay =
+    date.getFullYear() === now.getFullYear() &&
+    date.getMonth() === now.getMonth() &&
+    date.getDate() === now.getDate();
+  if (sameDay) {
+    return date.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+  }
+  return date.toLocaleString([], {
+    month: 'short',
+    day: 'numeric',
+    hour: 'numeric',
+    minute: '2-digit',
+  });
+}
 
 export function OverviewDashboard() {
   const organizationName = useCurrentOrganizationName();
-  const [period, setPeriod] = useState<DashboardPeriodOption>('this_fiscal_year');
+  const [period, setPeriod] =
+    useState<DashboardPeriodOption>('this_fiscal_year');
   const [basis, setBasis] = useState<AccountingBasisOption>('cash');
 
   const {
@@ -33,7 +53,10 @@ export function OverviewDashboard() {
     topExpenses,
     bankAndCards,
     balanceSnapshot,
+    updatedAt,
     isLoading,
+    isRefreshing,
+    refresh,
   } = useDashboardData(period, basis);
 
   const arCurrentPct =
@@ -47,7 +70,28 @@ export function OverviewDashboard() {
         <div>
           <OrgTitle>{organizationName || 'Financial Overview'}</OrgTitle>
           <OrgSubtitle>
-            {range.startLabel} to {range.endLabel}
+            <span>
+              {range.startLabel} to {range.endLabel}
+            </span>
+            {updatedAt && (
+              <>
+                <SubtitleDot>&middot;</SubtitleDot>
+                <span title={new Date(updatedAt).toLocaleString()}>
+                  Updated {formatUpdatedAt(updatedAt)}
+                </span>
+              </>
+            )}
+            <RefreshBtn
+              icon="refresh"
+              minimal
+              small
+              loading={isRefreshing}
+              disabled={isLoading || isRefreshing}
+              onClick={refresh}
+              title="Refresh dashboard"
+              aria-label="Refresh dashboard"
+              data-testId="dashboard-refresh-button"
+            />
           </OrgSubtitle>
         </div>
 
@@ -263,7 +307,9 @@ export function OverviewDashboard() {
             <Card>
               <CardHeader>
                 <CardTitle>Bank and Credit Cards</CardTitle>
-                <CardActionLink to="/accounts">Chart of Accounts</CardActionLink>
+                <CardActionLink to="/accounts">
+                  Chart of Accounts
+                </CardActionLink>
               </CardHeader>
               <AccountList>
                 {bankAndCards.length === 0 ? (
@@ -379,12 +425,35 @@ const OrgTitle = styled.h2`
 `;
 
 const OrgSubtitle = styled.div`
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
   font-size: 12.5px;
   color: #6b7280;
   margin-top: 2px;
 
   .bp6-dark & {
     color: #abb3bf;
+  }
+`;
+
+const SubtitleDot = styled.span`
+  opacity: 0.6;
+`;
+
+const RefreshBtn = styled(Button)`
+  min-width: 20px;
+  min-height: 20px;
+  padding: 0 3px;
+  opacity: 0.65;
+
+  &:hover {
+    opacity: 1;
+  }
+
+  .bp6-icon svg {
+    width: 12px;
+    height: 12px;
   }
 `;
 
