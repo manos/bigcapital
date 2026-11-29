@@ -1,4 +1,4 @@
-name: Build and Publish Webapp
+name: Build and Publish Webapp & Server
 
 on:
   push:
@@ -7,6 +7,7 @@ on:
       - feat/webapp-extensions
     paths:
       - 'packages/webapp/**'
+      - 'packages/server/**'
       - 'shared/**'
       - 'package.json'
       - 'pnpm-lock.yaml'
@@ -73,3 +74,31 @@ jobs:
           tags: |
             ghcr.io/${{ github.repository_owner }}/bigcapital-webapp:latest
             ghcr.io/${{ github.repository_owner }}/bigcapital-webapp:${{ github.sha }}
+
+  build-server:
+    runs-on: ubuntu-24.04-arm
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Log in to GitHub Container Registry
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build and push arm64 server image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: packages/server/Dockerfile
+          platforms: linux/arm64
+          push: true
+          tags: |
+            ghcr.io/${{ github.repository_owner }}/bigcapital-server:latest
+            ghcr.io/${{ github.repository_owner }}/bigcapital-server:${{ github.sha }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
