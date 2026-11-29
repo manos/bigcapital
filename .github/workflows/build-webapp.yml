@@ -3,8 +3,7 @@ name: Build and Publish Webapp & Server
 on:
   push:
     branches:
-      - develop
-      - feat/webapp-extensions
+      - deploy/spark
     paths:
       - 'packages/webapp/**'
       - 'packages/server/**'
