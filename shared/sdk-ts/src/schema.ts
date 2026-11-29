@@ -496,6 +496,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/auth/two-factor/webauthn/register/reauth/start": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Start WebAuthn reauthentication with an existing key before registering another credential */
+        post: operations["WebAuthnController_startRegisterReauth"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/auth/two-factor/webauthn/register/start": {
         parameters: {
             query?: never;
@@ -505,7 +522,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Start registering a security key or passkey: returns WebAuthn creation options */
+        /** Start registering a security key or passkey: verifies reauthentication and returns WebAuthn creation options */
         post: operations["WebAuthnController_startRegister"];
         delete?: never;
         options?: never;
@@ -547,6 +564,23 @@ export interface paths {
         patch: operations["WebAuthnController_rename"];
         trace?: never;
     };
+    "/api/auth/two-factor/webauthn/{id}/delete/start": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Start WebAuthn reauthentication for removing a credential (passwordless accounts) */
+        post: operations["WebAuthnController_startRemove"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/auth/two-factor/webauthn/{id}/delete": {
         parameters: {
             query?: never;
@@ -556,8 +590,42 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Remove a registered security key or passkey (password confirmation required) */
+        /** Remove a registered security key or passkey (password or WebAuthn reauthentication required) */
         post: operations["WebAuthnController_remove"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/auth/two-factor/webauthn/recovery-codes/start": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Start rotating shared recovery codes verified by a registered security key or passkey */
+        post: operations["WebAuthnController_startRecoveryCodes"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/auth/two-factor/webauthn/recovery-codes/confirm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Confirm recovery-code rotation with password (when set) and WebAuthn assertion */
+        post: operations["WebAuthnController_confirmRecoveryCodes"];
         delete?: never;
         options?: never;
         head?: never;
@@ -6632,6 +6700,12 @@ export interface components {
              * @example 123456
              */
             code: string;
+            /** @description Challenge token from /auth/two-factor/webauthn/register/reauth/start (required when WebAuthn is already enrolled, unless using recoveryCode). */
+            reauthChallengeToken?: string;
+            /** @description JSON-serialized AuthenticationResponseJSON from an existing security key or passkey. */
+            reauthCredentialJson?: string;
+            /** @description An unused recovery code (alternative existing factor when WebAuthn is already enrolled). */
+            recoveryCode?: string;
         };
         TwoFactorVerifyDto: {
             /** @description The current password of the user. */
@@ -6668,11 +6742,29 @@ export interface components {
         };
         WebAuthnListResponseDto: {
             credentials: components["schemas"]["WebAuthnCredentialResponseDto"][];
+            /** @description Unused shared recovery codes remaining. */
+            recoveryCodesRemaining: number;
+            /** @description Whether the signed-in account has a local password configured. */
+            hasPassword: boolean;
+            /** @description Whether an authenticator app (TOTP) is currently enabled for this account. */
+            totpEnabled: boolean;
         };
         WebAuthnRegisterConfirmResponseDto: {
             credential: components["schemas"]["WebAuthnCredentialResponseDto"];
             /** @description Single-use recovery codes generated if this is the first MFA method enrolled. Shown once. */
             recoveryCodes?: string[];
+        };
+        WebAuthnRegisterStartDto: {
+            /** @description Current account password (required when the account has a password). */
+            password?: string;
+            /** @description Current 6-digit TOTP authenticator code (accepted when TOTP is enabled and MFA is already enrolled). */
+            code?: string;
+            /** @description An unused recovery code (accepted as a step-up alternative when MFA is already enrolled, e.g. replacing a lost key). */
+            recoveryCode?: string;
+            /** @description Challenge token returned by /register/reauth/start when confirming with an existing security key or passkey. */
+            reauthChallengeToken?: string;
+            /** @description JSON-serialized AuthenticationResponseJSON from startAuthentication() for an existing security key or passkey. */
+            reauthCredentialJson?: string;
         };
         WebAuthnRegisterConfirmDto: {
             /** @description Challenge token returned by /register/start. */
@@ -6693,8 +6785,20 @@ export interface components {
             name: string;
         };
         WebAuthnDeleteDto: {
-            /** @description Current account password for confirmation. */
-            password: string;
+            /** @description Current account password for confirmation (required when the account has a password). */
+            password?: string;
+            /** @description Challenge token returned by /:id/delete/start (for passwordless accounts). */
+            challengeToken?: string;
+            /** @description JSON-serialized AuthenticationResponseJSON from startAuthentication() (for passwordless accounts). */
+            credentialJson?: string;
+        };
+        WebAuthnRecoveryCodesConfirmDto: {
+            /** @description Current account password for confirmation (required when the account has a password). */
+            password?: string;
+            /** @description Challenge token returned by /recovery-codes/start. */
+            challengeToken: string;
+            /** @description JSON-serialized AuthenticationResponseJSON from startAuthentication(). */
+            credentialJson: string;
         };
         OrganizationTwoFactorResponseDto: {
             /** @description Whether the organization requires two-factor authentication. */
@@ -14145,6 +14249,11 @@ export interface components {
              */
             name: string;
             /**
+             * @description Budget type. Null for legacy budgets with both account groups.
+             * @enum {string|null}
+             */
+            budgetType: "balance_sheet" | "profit_and_loss" | null;
+            /**
              * @description Budget description
              * @example The annual budget of the organization
              */
@@ -14234,6 +14343,11 @@ export interface components {
             toDate: Record<string, never>;
             /** @description Budget entries */
             entries: components["schemas"]["BudgetEntryDto"][];
+            /**
+             * @default profit_and_loss
+             * @enum {string}
+             */
+            budgetType: "balance_sheet" | "profit_and_loss";
         };
         EditBudgetDto: {
             /** @description Budget name */
@@ -22008,7 +22122,7 @@ export interface operations {
             };
         };
     };
-    WebAuthnController_startRegister: {
+    WebAuthnController_startRegisterReauth: {
         parameters: {
             query?: never;
             header?: never;
@@ -22016,6 +22130,29 @@ export interface operations {
             cookie?: never;
         };
         requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WebAuthnOptionsResponseDto"];
+                };
+            };
+        };
+    };
+    WebAuthnController_startRegister: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["WebAuthnRegisterStartDto"];
+            };
+        };
         responses: {
             200: {
                 headers: {
@@ -22075,6 +22212,27 @@ export interface operations {
             };
         };
     };
+    WebAuthnController_startRemove: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WebAuthnOptionsResponseDto"];
+                };
+            };
+        };
+    };
     WebAuthnController_remove: {
         parameters: {
             query?: never;
@@ -22096,6 +22254,48 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    WebAuthnController_startRecoveryCodes: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WebAuthnOptionsResponseDto"];
+                };
+            };
+        };
+    };
+    WebAuthnController_confirmRecoveryCodes: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WebAuthnRecoveryCodesConfirmDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TwoFactorRecoveryCodesResponseDto"];
+                };
             };
         };
     };
@@ -29055,6 +29255,7 @@ export interface operations {
                 toDate: string;
                 /** @description The year to source the actual amounts from. Defaults to the year before the budget start date. */
                 sourceYear?: number;
+                budgetType?: "balance_sheet" | "profit_and_loss";
             };
             header: {
                 /** @description Value must be 'Bearer <token>' where <token> is an API key prefixed with 'bc_' or a JWT token. */

@@ -11,10 +11,17 @@ export const TWO_FACTOR_ROUTES = {
   RECOVERY_CODES: '/api/auth/two-factor/recovery-codes',
   DISABLE: '/api/auth/two-factor/disable',
   WEBAUTHN_LIST: '/api/auth/two-factor/webauthn',
+  WEBAUTHN_REGISTER_REAUTH_START:
+    '/api/auth/two-factor/webauthn/register/reauth/start',
   WEBAUTHN_REGISTER_START: '/api/auth/two-factor/webauthn/register/start',
   WEBAUTHN_REGISTER_CONFIRM: '/api/auth/two-factor/webauthn/register/confirm',
   WEBAUTHN_RENAME: '/api/auth/two-factor/webauthn/{id}',
+  WEBAUTHN_DELETE_START: '/api/auth/two-factor/webauthn/{id}/delete/start',
   WEBAUTHN_DELETE: '/api/auth/two-factor/webauthn/{id}/delete',
+  WEBAUTHN_RECOVERY_CODES_START:
+    '/api/auth/two-factor/webauthn/recovery-codes/start',
+  WEBAUTHN_RECOVERY_CODES_CONFIRM:
+    '/api/auth/two-factor/webauthn/recovery-codes/confirm',
   ORGANIZATION: '/api/organization/two-factor',
 } as const satisfies Record<string, keyof paths>;
 
@@ -46,6 +53,9 @@ export type WebAuthnCredential = WebAuthnListResponse['credentials'][number];
 export type WebAuthnOptionsResponse = OpResponseBody<
   OpForPath<typeof TWO_FACTOR_ROUTES.WEBAUTHN_REGISTER_START, 'post'>
 >;
+export type WebAuthnRegisterStartBody = OpRequestBody<
+  OpForPath<typeof TWO_FACTOR_ROUTES.WEBAUTHN_REGISTER_START, 'post'>
+>;
 export type WebAuthnRegisterConfirmBody = OpRequestBody<
   OpForPath<typeof TWO_FACTOR_ROUTES.WEBAUTHN_REGISTER_CONFIRM, 'post'>
 >;
@@ -57,6 +67,9 @@ export type WebAuthnRenameBody = OpRequestBody<
 >;
 export type WebAuthnDeleteBody = OpRequestBody<
   OpForPath<typeof TWO_FACTOR_ROUTES.WEBAUTHN_DELETE, 'post'>
+>;
+export type WebAuthnRecoveryCodesConfirmBody = OpRequestBody<
+  OpForPath<typeof TWO_FACTOR_ROUTES.WEBAUTHN_RECOVERY_CODES_CONFIRM, 'post'>
 >;
 
 export async function fetchTwoFactorStatus(
@@ -141,14 +154,26 @@ export async function fetchWebAuthnCredentials(
   return data as WebAuthnListResponse;
 }
 
-export async function startWebAuthnRegistration(
+export async function startWebAuthnRegisterReauth(
   fetcher: ApiFetcher
+): Promise<WebAuthnOptionsResponse> {
+  const post = fetcher
+    .path(TWO_FACTOR_ROUTES.WEBAUTHN_REGISTER_REAUTH_START)
+    .method('post')
+    .create();
+  const { data } = await post({} as never);
+  return data as WebAuthnOptionsResponse;
+}
+
+export async function startWebAuthnRegistration(
+  fetcher: ApiFetcher,
+  body: WebAuthnRegisterStartBody = {}
 ): Promise<WebAuthnOptionsResponse> {
   const post = fetcher
     .path(TWO_FACTOR_ROUTES.WEBAUTHN_REGISTER_START)
     .method('post')
     .create();
-  const { data } = await post({} as never);
+  const { data } = await post(body as never);
   return data as WebAuthnOptionsResponse;
 }
 
@@ -177,6 +202,18 @@ export async function renameWebAuthnCredential(
   return data as WebAuthnCredential;
 }
 
+export async function startWebAuthnDelete(
+  fetcher: ApiFetcher,
+  id: number
+): Promise<WebAuthnOptionsResponse> {
+  const post = fetcher
+    .path(TWO_FACTOR_ROUTES.WEBAUTHN_DELETE_START)
+    .method('post')
+    .create();
+  const { data } = await post({ id } as never);
+  return data as WebAuthnOptionsResponse;
+}
+
 export async function deleteWebAuthnCredential(
   fetcher: ApiFetcher,
   id: number,
@@ -187,4 +224,27 @@ export async function deleteWebAuthnCredential(
     .method('post')
     .create();
   await post({ id, ...body } as never);
+}
+
+export async function startWebAuthnRecoveryCodes(
+  fetcher: ApiFetcher
+): Promise<WebAuthnOptionsResponse> {
+  const post = fetcher
+    .path(TWO_FACTOR_ROUTES.WEBAUTHN_RECOVERY_CODES_START)
+    .method('post')
+    .create();
+  const { data } = await post({} as never);
+  return data as WebAuthnOptionsResponse;
+}
+
+export async function confirmWebAuthnRecoveryCodes(
+  fetcher: ApiFetcher,
+  body: WebAuthnRecoveryCodesConfirmBody
+): Promise<TwoFactorRecoveryCodesResponse> {
+  const post = fetcher
+    .path(TWO_FACTOR_ROUTES.WEBAUTHN_RECOVERY_CODES_CONFIRM)
+    .method('post')
+    .create();
+  const { data } = await post(body as never);
+  return data as TwoFactorRecoveryCodesResponse;
 }

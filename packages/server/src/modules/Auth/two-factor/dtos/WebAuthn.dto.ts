@@ -45,6 +45,73 @@ export class WebAuthnCredentialResponseDto {
 export class WebAuthnListResponseDto {
   @ApiProperty({ type: [WebAuthnCredentialResponseDto] })
   credentials: WebAuthnCredentialResponseDto[];
+
+  @ApiProperty({ description: 'Unused shared recovery codes remaining.' })
+  recoveryCodesRemaining: number;
+
+  @ApiProperty({
+    description:
+      'Whether the signed-in account has a local password configured.',
+  })
+  hasPassword: boolean;
+
+  @ApiProperty({
+    description:
+      'Whether an authenticator app (TOTP) is currently enabled for this account.',
+  })
+  totpEnabled: boolean;
+}
+
+export class WebAuthnRegisterStartDto {
+  @ApiProperty({
+    description:
+      'Current account password (required when the account has a password).',
+    required: false,
+  })
+  @IsOptional()
+  @IsString()
+  @MaxLength(128)
+  password?: string;
+
+  @ApiProperty({
+    description:
+      'Current 6-digit TOTP authenticator code (accepted when TOTP is enabled and MFA is already enrolled).',
+    required: false,
+  })
+  @IsOptional()
+  @IsString()
+  @MaxLength(32)
+  code?: string;
+
+  @ApiProperty({
+    description:
+      'An unused recovery code (accepted as a step-up alternative when MFA is already enrolled, e.g. replacing a lost key).',
+    required: false,
+  })
+  @IsOptional()
+  @IsString()
+  @MaxLength(64)
+  recoveryCode?: string;
+
+  @ApiProperty({
+    description:
+      'Challenge token returned by /register/reauth/start when confirming with an existing security key or passkey.',
+    required: false,
+  })
+  @IsOptional()
+  @IsString()
+  @MaxLength(128)
+  reauthChallengeToken?: string;
+
+  @ApiProperty({
+    description:
+      'JSON-serialized AuthenticationResponseJSON from startAuthentication() for an existing security key or passkey.',
+    required: false,
+  })
+  @IsOptional()
+  @IsString()
+  @MaxLength(32768)
+  reauthCredentialJson?: string;
 }
 
 export class WebAuthnOptionsResponseDto {
@@ -113,11 +180,64 @@ export class WebAuthnRenameDto {
 }
 
 export class WebAuthnDeleteDto {
-  @ApiProperty({ description: 'Current account password for confirmation.' })
+  @ApiProperty({
+    description:
+      'Current account password for confirmation (required when the account has a password).',
+    required: false,
+  })
+  @IsOptional()
+  @IsString()
+  @MaxLength(128)
+  password?: string;
+
+  @ApiProperty({
+    description:
+      'Challenge token returned by /:id/delete/start (for passwordless accounts).',
+    required: false,
+  })
+  @IsOptional()
+  @IsString()
+  @MaxLength(128)
+  challengeToken?: string;
+
+  @ApiProperty({
+    description:
+      'JSON-serialized AuthenticationResponseJSON from startAuthentication() (for passwordless accounts).',
+    required: false,
+  })
+  @IsOptional()
+  @IsString()
+  @MaxLength(32768)
+  credentialJson?: string;
+}
+
+export class WebAuthnRecoveryCodesConfirmDto {
+  @ApiProperty({
+    description:
+      'Current account password for confirmation (required when the account has a password).',
+    required: false,
+  })
+  @IsOptional()
+  @IsString()
+  @MaxLength(128)
+  password?: string;
+
+  @ApiProperty({
+    description: 'Challenge token returned by /recovery-codes/start.',
+  })
   @IsString()
   @IsNotEmpty()
   @MaxLength(128)
-  password: string;
+  challengeToken: string;
+
+  @ApiProperty({
+    description:
+      'JSON-serialized AuthenticationResponseJSON from startAuthentication().',
+  })
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(32768)
+  credentialJson: string;
 }
 
 export class PasskeySigninOptionsDto {

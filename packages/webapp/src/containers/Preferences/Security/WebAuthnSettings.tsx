@@ -9,6 +9,7 @@ import {
 } from '@blueprintjs/core';
 import {
   browserSupportsWebAuthn,
+  startAuthentication,
   startRegistration,
 } from '@simplewebauthn/browser';
 import moment from 'moment';
@@ -20,9 +21,13 @@ import { AppToaster } from '@/components';
 import { TwoFactorRecoveryCodes } from '@/containers/TwoFactor/TwoFactorRecoveryCodes';
 import { getTwoFactorErrorMessage } from '@/containers/TwoFactor/utils';
 import {
+  useConfirmWebAuthnRecoveryCodes,
   useConfirmWebAuthnRegistration,
   useDeleteWebAuthnCredential,
   useRenameWebAuthnCredential,
+  useStartWebAuthnDelete,
+  useStartWebAuthnRecoveryCodes,
+  useStartWebAuthnRegisterReauth,
   useStartWebAuthnRegistration,
   useWebAuthnCredentials,
 } from '@/hooks/query';
@@ -31,6 +36,7 @@ type Mode =
   | { kind: 'idle' }
   | { kind: 'add' }
   | { kind: 'codes'; codes: string[] }
+  | { kind: 'regenerate' }
   | { kind: 'rename'; credential: WebAuthnCredential }
   | { kind: 'delete'; credential: WebAuthnCredential };
 
@@ -48,31 +54,89 @@ export function WebAuthnSettings() {
   const [mode, setMode] = useState<Mode>({ kind: 'idle' });
   const [keyName, setKeyName] = useState('');
   const [password, setPassword] = useState('');
+  const [totpCode, setTotpCode] = useState('');
+  const [recoveryCode, setRecoveryCode] = useState('');
+  const [addReauthMethod, setAddReauthMethod] = useState<
+    'key' | 'totp' | 'recovery' | null
+  >(null);
   const [registering, setRegistering] = useState(false);
+  const [regenerating, setRegenerating] = useState(false);
+  const [deleting, setDeleting] = useState(false);
 
+  const { mutateAsync: startRegReauth } = useStartWebAuthnRegisterReauth();
   const { mutateAsync: startReg } = useStartWebAuthnRegistration();
   const { mutateAsync: confirmReg } = useConfirmWebAuthnRegistration();
+  const { mutateAsync: startRecovery } = useStartWebAuthnRecoveryCodes();
+  const { mutateAsync: confirmRecovery } = useConfirmWebAuthnRecoveryCodes();
+  const { mutateAsync: startDelete } = useStartWebAuthnDelete();
   const { mutateAsync: renameCred, isPending: isRenaming } =
     useRenameWebAuthnCredential();
-  const { mutateAsync: deleteCred, isPending: isDeleting } =
-    useDeleteWebAuthnCredential();
+  const { mutateAsync: deleteCred } = useDeleteWebAuthnCredential();
 
   const supported = browserSupportsWebAuthn();
   const credentials = data?.credentials ?? [];
+  const recoveryCodesRemaining = data?.recoveryCodesRemaining ?? 0;
+  const hasPassword = data?.hasPassword ?? true;
+  const totpEnabled = data?.totpEnabled ?? false;
+  const hasExistingMfa = credentials.length > 0 || totpEnabled;
+  const defaultAddReauthMethod: 'key' | 'totp' | 'recovery' =
+    credentials.length > 0 ? 'key' : totpEnabled ? 'totp' : 'recovery';
+  const activeAddReauthMethod = addReauthMethod ?? defaultAddReauthMethod;
 
   const toIdle = () => {
     setMode({ kind: 'idle' });
     setKeyName('');
     setPassword('');
+    setTotpCode('');
+    setRecoveryCode('');
+    setAddReauthMethod(null);
   };
 
   const handleAddSubmit = async (event: React.FormEvent) => {
     event.preventDefault();
     const trimmed = keyName.trim();
     if (!trimmed) return;
+    if (hasPassword && !password) return;
+    if (hasExistingMfa && activeAddReauthMethod === 'totp' && !totpCode.trim())
+      return;
+    if (
+      hasExistingMfa &&
+      activeAddReauthMethod === 'recovery' &&
+      !recoveryCode.trim()
+    )
+      return;
     setRegistering(true);
     try {
-      const options = await startReg();
+      let reauthPayload: {
+        password?: string;
+        code?: string;
+        recoveryCode?: string;
+        reauthChallengeToken?: string;
+        reauthCredentialJson?: string;
+      } = hasPassword ? { password } : {};
+
+      if (hasExistingMfa) {
+        if (activeAddReauthMethod === 'totp') {
+          reauthPayload = { ...reauthPayload, code: totpCode.trim() };
+        } else if (activeAddReauthMethod === 'recovery') {
+          reauthPayload = {
+            ...reauthPayload,
+            recoveryCode: recoveryCode.trim(),
+          };
+        } else {
+          const reauthOpts = await startRegReauth();
+          const assertion = await startAuthentication({
+            optionsJSON: JSON.parse(reauthOpts.optionsJson),
+          });
+          reauthPayload = {
+            ...reauthPayload,
+            reauthChallengeToken: reauthOpts.challengeToken,
+            reauthCredentialJson: JSON.stringify(assertion),
+          };
+        }
+      }
+
+      const options = await startReg(reauthPayload);
       const attestation = await startRegistration({
         optionsJSON: JSON.parse(options.optionsJson),
       });
@@ -86,6 +150,10 @@ export function WebAuthnSettings() {
         intent: Intent.SUCCESS,
       });
       if (res.recoveryCodes?.length) {
+        setPassword('');
+        setTotpCode('');
+        setRecoveryCode('');
+        setAddReauthMethod(null);
         setMode({ kind: 'codes', codes: res.recoveryCodes });
       } else {
         toIdle();
@@ -122,16 +190,71 @@ export function WebAuthnSettings() {
 
   const handleDeleteSubmit = async (event: React.FormEvent) => {
     event.preventDefault();
-    if (mode.kind !== 'delete' || !password) return;
+    if (mode.kind !== 'delete') return;
+    if (hasPassword && !password) return;
+    setDeleting(true);
     try {
-      await deleteCred({ id: mode.credential.id, password });
+      if (hasPassword) {
+        await deleteCred({ id: mode.credential.id, password });
+      } else {
+        const options = await startDelete({ id: mode.credential.id });
+        const assertion = await startAuthentication({
+          optionsJSON: JSON.parse(options.optionsJson),
+        });
+        await deleteCred({
+          id: mode.credential.id,
+          challengeToken: options.challengeToken,
+          credentialJson: JSON.stringify(assertion),
+        });
+      }
       AppToaster.show({
         message: intl.get('webauthn.removed_success'),
         intent: Intent.SUCCESS,
       });
       toIdle();
-    } catch (error) {
-      showError(error);
+    } catch (error: unknown) {
+      const errName = (error as { name?: string })?.name;
+      if (errName === 'NotAllowedError' || errName === 'AbortError') {
+        AppToaster.show({
+          message: intl.get('webauthn.prompt_cancelled'),
+          intent: Intent.WARNING,
+        });
+      } else {
+        showError(error);
+      }
+    } finally {
+      setDeleting(false);
+    }
+  };
+
+  const handleRegenerateSubmit = async (event: React.FormEvent) => {
+    event.preventDefault();
+    if (hasPassword && !password) return;
+    setRegenerating(true);
+    try {
+      const options = await startRecovery();
+      const assertion = await startAuthentication({
+        optionsJSON: JSON.parse(options.optionsJson),
+      });
+      const res = await confirmRecovery({
+        ...(hasPassword ? { password } : {}),
+        challengeToken: options.challengeToken,
+        credentialJson: JSON.stringify(assertion),
+      });
+      setPassword('');
+      setMode({ kind: 'codes', codes: res.recoveryCodes });
+    } catch (error: unknown) {
+      const errName = (error as { name?: string })?.name;
+      if (errName === 'NotAllowedError' || errName === 'AbortError') {
+        AppToaster.show({
+          message: intl.get('webauthn.prompt_cancelled'),
+          intent: Intent.WARNING,
+        });
+      } else {
+        showError(error);
+      }
+    } finally {
+      setRegenerating(false);
     }
   };
 
@@ -159,7 +282,15 @@ export function WebAuthnSettings() {
       {mode.kind === 'add' && (
         <form onSubmit={handleAddSubmit}>
           <Text className={Classes.TEXT_MUTED}>
-            {intl.get('webauthn.add_hint')}
+            {intl.get(
+              hasExistingMfa
+                ? activeAddReauthMethod === 'totp'
+                  ? 'webauthn.add_reauth_totp_hint'
+                  : activeAddReauthMethod === 'recovery'
+                    ? 'webauthn.add_reauth_recovery_hint'
+                    : 'webauthn.add_reauth_key_hint'
+                : 'webauthn.add_hint',
+            )}
           </Text>
           <FormGroup label={intl.get('webauthn.key_name_label')}>
             <InputGroup
@@ -171,13 +302,102 @@ export function WebAuthnSettings() {
               data-testId="webauthn-add-name"
             />
           </FormGroup>
+          {hasPassword && (
+            <FormGroup label={intl.get('password')}>
+              <InputGroup
+                type="password"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                autoComplete="current-password"
+                data-testId="webauthn-add-password"
+              />
+            </FormGroup>
+          )}
+          {hasExistingMfa && activeAddReauthMethod === 'totp' && (
+            <FormGroup label={intl.get('two_factor.code_label')}>
+              <InputGroup
+                value={totpCode}
+                onChange={(e) => setTotpCode(e.target.value)}
+                autoComplete="one-time-code"
+                inputMode="numeric"
+                maxLength={10}
+                data-testId="webauthn-add-totp-code"
+              />
+            </FormGroup>
+          )}
+          {hasExistingMfa && activeAddReauthMethod === 'recovery' && (
+            <FormGroup label={intl.get('two_factor.recovery_code_label')}>
+              <InputGroup
+                value={recoveryCode}
+                onChange={(e) => setRecoveryCode(e.target.value)}
+                placeholder="xxxx-xxxx-xxxx-xxxx"
+                maxLength={64}
+                data-testId="webauthn-add-recovery-code"
+              />
+            </FormGroup>
+          )}
+          {hasExistingMfa && (
+            <Actions>
+              {credentials.length > 0 && activeAddReauthMethod !== 'key' && (
+                <Button
+                  minimal
+                  small
+                  onClick={() => {
+                    setTotpCode('');
+                    setRecoveryCode('');
+                    setAddReauthMethod('key');
+                  }}
+                  disabled={registering}
+                >
+                  {intl.get('webauthn.use_existing_key_instead')}
+                </Button>
+              )}
+              {totpEnabled && activeAddReauthMethod !== 'totp' && (
+                <Button
+                  minimal
+                  small
+                  onClick={() => {
+                    setRecoveryCode('');
+                    setAddReauthMethod('totp');
+                  }}
+                  disabled={registering}
+                >
+                  {intl.get('webauthn.use_totp_code_instead')}
+                </Button>
+              )}
+              {recoveryCodesRemaining > 0 &&
+                activeAddReauthMethod !== 'recovery' && (
+                  <Button
+                    minimal
+                    small
+                    onClick={() => {
+                      setTotpCode('');
+                      setAddReauthMethod('recovery');
+                    }}
+                    disabled={registering}
+                    data-testId="webauthn-add-use-recovery"
+                  >
+                    {intl.get('webauthn.use_recovery_code_instead')}
+                  </Button>
+                )}
+            </Actions>
+          )}
           <Actions>
             <Button
               type="submit"
               icon="key"
               intent={Intent.PRIMARY}
               loading={registering}
-              disabled={!keyName.trim()}
+              disabled={
+                !keyName.trim() ||
+                (hasPassword && !password) ||
+                (hasExistingMfa &&
+                  activeAddReauthMethod === 'totp' &&
+                  !totpCode.trim()) ||
+                (hasExistingMfa &&
+                  activeAddReauthMethod === 'recovery' &&
+                  !recoveryCode.trim())
+              }
               data-testId="webauthn-add-confirm"
             >
               {intl.get('webauthn.register_button')}
@@ -219,29 +439,77 @@ export function WebAuthnSettings() {
       {mode.kind === 'delete' && (
         <form onSubmit={handleDeleteSubmit}>
           <Text className={Classes.TEXT_MUTED}>
-            {intl.get('webauthn.remove_hint', { name: mode.credential.name })}
+            {intl.get(
+              hasPassword
+                ? 'webauthn.remove_hint'
+                : 'webauthn.remove_key_only_hint',
+              { name: mode.credential.name },
+            )}
           </Text>
-          <FormGroup label={intl.get('password')}>
-            <InputGroup
-              type="password"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              autoComplete="current-password"
-              autoFocus
-              data-testId="webauthn-delete-password"
-            />
-          </FormGroup>
+          {hasPassword && (
+            <FormGroup label={intl.get('password')}>
+              <InputGroup
+                type="password"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                autoComplete="current-password"
+                autoFocus
+                data-testId="webauthn-delete-password"
+              />
+            </FormGroup>
+          )}
           <Actions>
             <Button
               type="submit"
               intent={Intent.DANGER}
-              loading={isDeleting}
-              disabled={!password}
+              loading={deleting}
+              disabled={hasPassword ? !password : !supported}
               data-testId="webauthn-delete-confirm"
             >
-              {intl.get('webauthn.remove_button')}
+              {hasPassword
+                ? intl.get('webauthn.remove_button')
+                : intl.get('webauthn.remove_with_key_button')}
             </Button>
-            <Button onClick={toIdle} disabled={isDeleting}>
+            <Button onClick={toIdle} disabled={deleting}>
+              {intl.get('cancel')}
+            </Button>
+          </Actions>
+        </form>
+      )}
+
+      {mode.kind === 'regenerate' && (
+        <form onSubmit={handleRegenerateSubmit}>
+          <Text className={Classes.TEXT_MUTED}>
+            {intl.get(
+              hasPassword
+                ? 'webauthn.regenerate_hint'
+                : 'webauthn.regenerate_key_only_hint',
+            )}
+          </Text>
+          {hasPassword && (
+            <FormGroup label={intl.get('password')}>
+              <InputGroup
+                type="password"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                autoComplete="current-password"
+                autoFocus
+                data-testId="webauthn-regenerate-password"
+              />
+            </FormGroup>
+          )}
+          <Actions>
+            <Button
+              type="submit"
+              icon="key"
+              intent={Intent.PRIMARY}
+              loading={regenerating}
+              disabled={(hasPassword && !password) || !supported}
+              data-testId="webauthn-regenerate-confirm"
+            >
+              {intl.get('webauthn.regenerate_confirm_button')}
+            </Button>
+            <Button onClick={toIdle} disabled={regenerating}>
               {intl.get('cancel')}
             </Button>
           </Actions>
@@ -253,6 +521,14 @@ export function WebAuthnSettings() {
           <Text className={Classes.TEXT_MUTED}>
             {intl.get('webauthn.description')}
           </Text>
+
+          {credentials.length > 0 && (
+            <Text className={Classes.TEXT_MUTED}>
+              {intl.get('two_factor.recovery_codes_remaining', {
+                count: recoveryCodesRemaining,
+              })}
+            </Text>
+          )}
 
           {credentials.length > 0 && (
             <KeyList>
@@ -307,17 +583,34 @@ export function WebAuthnSettings() {
           )}
 
           {supported ? (
-            <Button
-              icon="key"
-              intent={Intent.PRIMARY}
-              onClick={() => {
-                setKeyName('');
-                setMode({ kind: 'add' });
-              }}
-              data-testId="webauthn-add-start"
-            >
-              {intl.get('webauthn.add_button')}
-            </Button>
+            <Actions>
+              <Button
+                icon="key"
+                intent={Intent.PRIMARY}
+                onClick={() => {
+                  setKeyName('');
+                  setPassword('');
+                  setTotpCode('');
+                  setRecoveryCode('');
+                  setAddReauthMethod(null);
+                  setMode({ kind: 'add' });
+                }}
+                data-testId="webauthn-add-start"
+              >
+                {intl.get('webauthn.add_button')}
+              </Button>
+              {credentials.length > 0 && (
+                <Button
+                  onClick={() => {
+                    setPassword('');
+                    setMode({ kind: 'regenerate' });
+                  }}
+                  data-testId="webauthn-regenerate-start"
+                >
+                  {intl.get('two_factor.regenerate_button')}
+                </Button>
+              )}
+            </Actions>
           ) : (
             <Text className={Classes.TEXT_MUTED}>
               {intl.get('webauthn.unsupported_browser')}

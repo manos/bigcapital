@@ -854,11 +854,43 @@
         ]
       }
     },
+    "/api/auth/two-factor/webauthn/register/reauth/start": {
+      "post": {
+        "operationId": "WebAuthnController_startRegisterReauth",
+        "summary": "Start WebAuthn reauthentication with an existing key before registering another credential",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WebAuthnOptionsResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Auth"
+        ]
+      }
+    },
     "/api/auth/two-factor/webauthn/register/start": {
       "post": {
         "operationId": "WebAuthnController_startRegister",
-        "summary": "Start registering a security key or passkey: returns WebAuthn creation options",
+        "summary": "Start registering a security key or passkey: verifies reauthentication and returns WebAuthn creation options",
         "parameters": [],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WebAuthnRegisterStartDto"
+              }
+            }
+          }
+        },
         "responses": {
           "200": {
             "description": "",
@@ -949,10 +981,41 @@
         ]
       }
     },
+    "/api/auth/two-factor/webauthn/{id}/delete/start": {
+      "post": {
+        "operationId": "WebAuthnController_startRemove",
+        "summary": "Start WebAuthn reauthentication for removing a credential (passwordless accounts)",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WebAuthnOptionsResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Auth"
+        ]
+      }
+    },
     "/api/auth/two-factor/webauthn/{id}/delete": {
       "post": {
         "operationId": "WebAuthnController_remove",
-        "summary": "Remove a registered security key or passkey (password confirmation required)",
+        "summary": "Remove a registered security key or passkey (password or WebAuthn reauthentication required)",
         "parameters": [
           {
             "name": "id",
@@ -976,6 +1039,60 @@
         "responses": {
           "204": {
             "description": "Credential removed."
+          }
+        },
+        "tags": [
+          "Auth"
+        ]
+      }
+    },
+    "/api/auth/two-factor/webauthn/recovery-codes/start": {
+      "post": {
+        "operationId": "WebAuthnController_startRecoveryCodes",
+        "summary": "Start rotating shared recovery codes verified by a registered security key or passkey",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WebAuthnOptionsResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Auth"
+        ]
+      }
+    },
+    "/api/auth/two-factor/webauthn/recovery-codes/confirm": {
+      "post": {
+        "operationId": "WebAuthnController_confirmRecoveryCodes",
+        "summary": "Confirm recovery-code rotation with password (when set) and WebAuthn assertion",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WebAuthnRecoveryCodesConfirmDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TwoFactorRecoveryCodesResponseDto"
+                }
+              }
+            }
           }
         },
         "tags": [
@@ -13389,6 +13506,18 @@
             "schema": {
               "example": 2023,
               "type": "number"
+            }
+          },
+          {
+            "name": "budgetType",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "enum": [
+                "balance_sheet",
+                "profit_and_loss"
+              ],
+              "type": "string"
             }
           }
         ],
@@ -30726,6 +30855,18 @@
             "type": "string",
             "description": "6-digit code from the authenticator app.",
             "example": "123456"
+          },
+          "reauthChallengeToken": {
+            "type": "string",
+            "description": "Challenge token from /auth/two-factor/webauthn/register/reauth/start (required when WebAuthn is already enrolled, unless using recoveryCode)."
+          },
+          "reauthCredentialJson": {
+            "type": "string",
+            "description": "JSON-serialized AuthenticationResponseJSON from an existing security key or passkey."
+          },
+          "recoveryCode": {
+            "type": "string",
+            "description": "An unused recovery code (alternative existing factor when WebAuthn is already enrolled)."
           }
         },
         "required": [
@@ -30810,10 +30951,25 @@
             "items": {
               "$ref": "#/components/schemas/WebAuthnCredentialResponseDto"
             }
+          },
+          "recoveryCodesRemaining": {
+            "type": "number",
+            "description": "Unused shared recovery codes remaining."
+          },
+          "hasPassword": {
+            "type": "boolean",
+            "description": "Whether the signed-in account has a local password configured."
+          },
+          "totpEnabled": {
+            "type": "boolean",
+            "description": "Whether an authenticator app (TOTP) is currently enabled for this account."
           }
         },
         "required": [
-          "credentials"
+          "credentials",
+          "recoveryCodesRemaining",
+          "hasPassword",
+          "totpEnabled"
         ]
       },
       "WebAuthnRegisterConfirmResponseDto": {
@@ -30833,6 +30989,31 @@
         "required": [
           "credential"
         ]
+      },
+      "WebAuthnRegisterStartDto": {
+        "type": "object",
+        "properties": {
+          "password": {
+            "type": "string",
+            "description": "Current account password (required when the account has a password)."
+          },
+          "code": {
+            "type": "string",
+            "description": "Current 6-digit TOTP authenticator code (accepted when TOTP is enabled and MFA is already enrolled)."
+          },
+          "recoveryCode": {
+            "type": "string",
+            "description": "An unused recovery code (accepted as a step-up alternative when MFA is already enrolled, e.g. replacing a lost key)."
+          },
+          "reauthChallengeToken": {
+            "type": "string",
+            "description": "Challenge token returned by /register/reauth/start when confirming with an existing security key or passkey."
+          },
+          "reauthCredentialJson": {
+            "type": "string",
+            "description": "JSON-serialized AuthenticationResponseJSON from startAuthentication() for an existing security key or passkey."
+          }
+        }
       },
       "WebAuthnRegisterConfirmDto": {
         "type": "object",
@@ -30875,11 +31056,37 @@
         "properties": {
           "password": {
             "type": "string",
-            "description": "Current account password for confirmation."
+            "description": "Current account password for confirmation (required when the account has a password)."
+          },
+          "challengeToken": {
+            "type": "string",
+            "description": "Challenge token returned by /:id/delete/start (for passwordless accounts)."
+          },
+          "credentialJson": {
+            "type": "string",
+            "description": "JSON-serialized AuthenticationResponseJSON from startAuthentication() (for passwordless accounts)."
+          }
+        }
+      },
+      "WebAuthnRecoveryCodesConfirmDto": {
+        "type": "object",
+        "properties": {
+          "password": {
+            "type": "string",
+            "description": "Current account password for confirmation (required when the account has a password)."
+          },
+          "challengeToken": {
+            "type": "string",
+            "description": "Challenge token returned by /recovery-codes/start."
+          },
+          "credentialJson": {
+            "type": "string",
+            "description": "JSON-serialized AuthenticationResponseJSON from startAuthentication()."
           }
         },
         "required": [
-          "password"
+          "challengeToken",
+          "credentialJson"
         ]
       },
       "OrganizationTwoFactorResponseDto": {
@@ -42104,6 +42311,15 @@
             "description": "Budget name",
             "example": "Annual budget 2024"
           },
+          "budgetType": {
+            "type": "string",
+            "description": "Budget type. Null for legacy budgets with both account groups.",
+            "enum": [
+              "balance_sheet",
+              "profit_and_loss"
+            ],
+            "nullable": true
+          },
           "description": {
             "type": "string",
             "description": "Budget description",
@@ -42147,6 +42363,7 @@
         "required": [
           "id",
           "name",
+          "budgetType",
           "fromDate",
           "toDate",
           "formattedFromDate",
@@ -42260,6 +42477,14 @@
             "items": {
               "$ref": "#/components/schemas/BudgetEntryDto"
             }
+          },
+          "budgetType": {
+            "type": "string",
+            "enum": [
+              "balance_sheet",
+              "profit_and_loss"
+            ],
+            "default": "profit_and_loss"
           }
         },
         "required": [

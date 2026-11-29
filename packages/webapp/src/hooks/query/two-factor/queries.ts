@@ -1,5 +1,6 @@
 import {
   confirmTwoFactorSetup,
+  confirmWebAuthnRecoveryCodes,
   confirmWebAuthnRegistration,
   deleteWebAuthnCredential,
   disableTwoFactor,
@@ -9,6 +10,9 @@ import {
   regenerateTwoFactorRecoveryCodes,
   renameWebAuthnCredential,
   startTwoFactorSetup,
+  startWebAuthnDelete,
+  startWebAuthnRecoveryCodes,
+  startWebAuthnRegisterReauth,
   startWebAuthnRegistration,
   updateOrganizationTwoFactor,
 } from '@bigcapital/sdk-ts';
@@ -34,8 +38,10 @@ import type {
   WebAuthnDeleteBody,
   WebAuthnListResponse,
   WebAuthnOptionsResponse,
+  WebAuthnRecoveryCodesConfirmBody,
   WebAuthnRegisterConfirmBody,
   WebAuthnRegisterConfirmResponse,
+  WebAuthnRegisterStartBody,
   WebAuthnRenameBody,
 } from '@bigcapital/sdk-ts';
 
@@ -192,16 +198,35 @@ export function useWebAuthnCredentials(
 }
 
 /**
- * Starts WebAuthn registration for the signed-in user.
+ * Starts WebAuthn reauthentication with an existing key before adding another.
  */
-export function useStartWebAuthnRegistration(
+export function useStartWebAuthnRegisterReauth(
   props?: UseMutationOptions<WebAuthnOptionsResponse, Error, void>,
 ) {
   const fetcher = useApiFetcher({ enableCamelCaseTransform: true });
 
   return useMutation({
     ...props,
-    mutationFn: () => startWebAuthnRegistration(fetcher),
+    mutationFn: () => startWebAuthnRegisterReauth(fetcher),
+  });
+}
+
+/**
+ * Starts WebAuthn registration for the signed-in user (after step-up reauth).
+ */
+export function useStartWebAuthnRegistration(
+  props?: UseMutationOptions<
+    WebAuthnOptionsResponse,
+    Error,
+    WebAuthnRegisterStartBody
+  >,
+) {
+  const fetcher = useApiFetcher({ enableCamelCaseTransform: true });
+
+  return useMutation({
+    ...props,
+    mutationFn: (body: WebAuthnRegisterStartBody) =>
+      startWebAuthnRegistration(fetcher, body),
   });
 }
 
@@ -254,7 +279,21 @@ export function useRenameWebAuthnCredential(
 }
 
 /**
- * Removes one registered security key or passkey (password required).
+ * Starts WebAuthn reauthentication for removing a credential (passwordless accounts).
+ */
+export function useStartWebAuthnDelete(
+  props?: UseMutationOptions<WebAuthnOptionsResponse, Error, { id: number }>,
+) {
+  const fetcher = useApiFetcher({ enableCamelCaseTransform: true });
+
+  return useMutation({
+    ...props,
+    mutationFn: ({ id }) => startWebAuthnDelete(fetcher, id),
+  });
+}
+
+/**
+ * Removes one registered security key or passkey (password or WebAuthn reauth).
  */
 export function useDeleteWebAuthnCredential(
   props?: UseMutationOptions<void, Error, { id: number } & WebAuthnDeleteBody>,
@@ -264,8 +303,46 @@ export function useDeleteWebAuthnCredential(
 
   return useMutation({
     ...props,
-    mutationFn: ({ id, password }) =>
-      deleteWebAuthnCredential(fetcher, id, { password }),
+    mutationFn: ({ id, ...body }) =>
+      deleteWebAuthnCredential(fetcher, id, body),
+    onSuccess: (...args) => {
+      queryClient.invalidateQueries({ queryKey: twoFactorKeys.all() });
+      props?.onSuccess?.(...args);
+    },
+  });
+}
+
+/**
+ * Starts WebAuthn-verified recovery-code rotation.
+ */
+export function useStartWebAuthnRecoveryCodes(
+  props?: UseMutationOptions<WebAuthnOptionsResponse, Error, void>,
+) {
+  const fetcher = useApiFetcher({ enableCamelCaseTransform: true });
+
+  return useMutation({
+    ...props,
+    mutationFn: () => startWebAuthnRecoveryCodes(fetcher),
+  });
+}
+
+/**
+ * Confirms WebAuthn-verified recovery-code rotation and returns new codes.
+ */
+export function useConfirmWebAuthnRecoveryCodes(
+  props?: UseMutationOptions<
+    TwoFactorRecoveryCodesResponse,
+    Error,
+    WebAuthnRecoveryCodesConfirmBody
+  >,
+) {
+  const fetcher = useApiFetcher({ enableCamelCaseTransform: true });
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    ...props,
+    mutationFn: (values: WebAuthnRecoveryCodesConfirmBody) =>
+      confirmWebAuthnRecoveryCodes(fetcher, values),
     onSuccess: (...args) => {
       queryClient.invalidateQueries({ queryKey: twoFactorKeys.all() });
       props?.onSuccess?.(...args);

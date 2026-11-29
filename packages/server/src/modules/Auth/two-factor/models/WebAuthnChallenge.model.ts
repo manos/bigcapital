@@ -2,9 +2,13 @@ import { SystemModel } from '@/modules/System/models/SystemModel';
 
 export type WebAuthnChallengePurpose =
   | 'register'
+  | 'register_initial'
+  | 'register_reauth'
   | 'mfa_verify'
   | 'mfa_setup'
-  | 'passkey_signin';
+  | 'passkey_signin'
+  | 'recovery_regen'
+  | 'delete_cred';
 
 /**
  * Short-lived, single-use WebAuthn challenge bound to a registration, MFA

@@ -1,9 +1,17 @@
-import { HttpStatus, Inject, Injectable, Logger } from '@nestjs/common';
+import {
+  HttpStatus,
+  Inject,
+  Injectable,
+  Logger,
+  Optional,
+} from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import { TransactionOrKnex } from 'objection';
 import { SystemUser } from '@/modules/System/models/SystemUser';
 import { ServiceError } from '@/modules/Items/ServiceError';
 import { UserTwoFactor } from './models/UserTwoFactor.model';
 import { UserTwoFactorRecoveryCode } from './models/UserTwoFactorRecoveryCode.model';
+import { UserWebAuthnCredential } from './models/UserWebAuthnCredential.model';
 import { TwoFactorCryptoService } from './TwoFactorCrypto.service';
 import { buildOtpauthUri, generateTotpSecret, verifyTotpCode } from './totp';
 import {
@@ -55,13 +63,20 @@ export class TwoFactorService {
 
     private readonly cryptoService: TwoFactorCryptoService,
     private readonly configService: ConfigService,
+
+    @Optional()
+    @Inject(UserWebAuthnCredential.name)
+    private readonly webAuthnCredentialModel?: typeof UserWebAuthnCredential,
   ) {}
 
   /**
    * Whether the given user has two-factor authentication turned on.
    */
-  public async isEnabled(userId: number): Promise<boolean> {
-    const state = await this.getState(userId);
+  public async isEnabled(
+    userId: number,
+    trx?: TransactionOrKnex,
+  ): Promise<boolean> {
+    const state = await this.getState(userId, trx);
     return !!state?.isEnabled;
   }
 
@@ -121,10 +136,17 @@ export class TwoFactorService {
   /**
    * Confirms a pending setup with a code from the authenticator app, turns
    * two-factor authentication on and returns the new recovery codes.
+   * When WebAuthn credentials are already enrolled, callers must supply
+   * `verifyExistingFactor` to prove possession of an existing WebAuthn key
+   * or unused recovery code before enabling TOTP and rotating recovery codes.
    * @throws {ServiceError} TWO_FACTOR_CODE_INVALID on a wrong code.
    */
-  public async confirmSetup(userId: number, code: string): Promise<string[]> {
-    const recoveryCodes = await this.tryConfirmSetup(userId, code);
+  public async confirmSetup(
+    userId: number,
+    code: string,
+    options?: { verifyExistingFactor?: () => Promise<void> },
+  ): Promise<string[]> {
+    const recoveryCodes = await this.tryConfirmSetup(userId, code, options);
 
     if (!recoveryCodes) {
       throw new ServiceError(
@@ -141,6 +163,7 @@ export class TwoFactorService {
   public async tryConfirmSetup(
     userId: number,
     code: string,
+    options?: { verifyExistingFactor?: () => Promise<void> },
   ): Promise<string[] | null> {
     const state = await this.getState(userId);
 
@@ -162,26 +185,79 @@ export class TwoFactorService {
     if (step === null) {
       return null;
     }
-    // Only the pending secret that was checked becomes active, once.
-    const updated = await this.userTwoFactorModel
-      .query()
-      .patch({
-        secret: state.pendingSecret,
-        enabledAt: new Date(),
-        lastUsedStep: step,
-        pendingSecret: null,
-        pendingCreatedAt: null,
-      })
-      .where('userId', userId)
-      .whereNull('enabledAt')
-      .where('pendingSecret', state.pendingSecret);
 
-    if (updated !== 1) {
-      throw new ServiceError(
-        TWO_FACTOR_ERRORS.SETUP_NOT_STARTED,
-        'Start the two-factor setup first, or start it again: it has expired.',
-      );
+    const hasWebAuthnBefore = this.webAuthnCredentialModel
+      ? Boolean(
+          await this.webAuthnCredentialModel
+            .query()
+            .where('userId', userId)
+            .select('id')
+            .first(),
+        )
+      : false;
+
+    let existingFactorVerified = false;
+    if (hasWebAuthnBefore) {
+      if (!options?.verifyExistingFactor) {
+        throw new ServiceError(
+          TWO_FACTOR_ERRORS.VERIFICATION_FAILED,
+          'Confirm with an existing security key, passkey, or recovery code before enabling an authenticator app.',
+          null,
+          HttpStatus.BAD_REQUEST,
+        );
+      }
+      await options.verifyExistingFactor();
+      existingFactorVerified = true;
     }
+
+    // Serialize activation against concurrent WebAuthn enrollment under the
+    // per-user row lock so a newly registered key cannot be bypassed.
+    await this.userTwoFactorModel.transaction(async (trx) => {
+      await this.systemUserModel
+        .query(trx)
+        .where('id', userId)
+        .forUpdate()
+        .first();
+
+      if (!existingFactorVerified && this.webAuthnCredentialModel) {
+        const hasWebAuthnNow = Boolean(
+          await this.webAuthnCredentialModel
+            .query(trx)
+            .where('userId', userId)
+            .select('id')
+            .first(),
+        );
+        if (hasWebAuthnNow) {
+          throw new ServiceError(
+            TWO_FACTOR_ERRORS.VERIFICATION_FAILED,
+            'Confirm with an existing security key, passkey, or recovery code before enabling an authenticator app.',
+            null,
+            HttpStatus.BAD_REQUEST,
+          );
+        }
+      }
+
+      // Only the pending secret that was checked becomes active, once.
+      const updated = await this.userTwoFactorModel
+        .query(trx)
+        .patch({
+          secret: state.pendingSecret,
+          enabledAt: new Date(),
+          lastUsedStep: step,
+          pendingSecret: null,
+          pendingCreatedAt: null,
+        })
+        .where('userId', userId)
+        .whereNull('enabledAt')
+        .where('pendingSecret', state.pendingSecret);
+
+      if (updated !== 1) {
+        throw new ServiceError(
+          TWO_FACTOR_ERRORS.SETUP_NOT_STARTED,
+          'Start the two-factor setup first, or start it again: it has expired.',
+        );
+      }
+    });
     return this.replaceRecoveryCodes(userId);
   }
 
@@ -220,8 +296,9 @@ export class TwoFactorService {
   }
 
   /**
-   * Turns two-factor authentication off, after checking the password and a
-   * second factor. Removes the secret and the recovery codes.
+   * Turns TOTP two-factor authentication off, after checking the password and
+   * a second factor. Preserves shared recovery codes if the user still has
+   * WebAuthn security keys or passkeys registered.
    */
   public async disable(
     userId: number,
@@ -229,7 +306,56 @@ export class TwoFactorService {
     factor: TwoFactorSecondFactor,
   ): Promise<void> {
     await this.assertPasswordAndSecondFactor(userId, password, factor);
-    await this.removeAll(userId);
+    await this.userTwoFactorModel.transaction(async (trx) => {
+      await this.systemUserModel
+        .query(trx)
+        .where('id', userId)
+        .forUpdate()
+        .first();
+      const hasWebAuthn = this.webAuthnCredentialModel
+        ? Boolean(
+            await this.webAuthnCredentialModel
+              .query(trx)
+              .where('userId', userId)
+              .select('id')
+              .first(),
+          )
+        : false;
+
+      await this.userTwoFactorModel.query(trx).where('userId', userId).delete();
+      if (!hasWebAuthn) {
+        await this.recoveryCodeModel
+          .query(trx)
+          .where('userId', userId)
+          .delete();
+      }
+    });
+  }
+
+  /**
+   * Counts unused recovery codes for the user.
+   */
+  public async getRecoveryCodesRemaining(userId: number): Promise<number> {
+    return this.countRemainingRecoveryCodes(userId);
+  }
+
+  /**
+   * Replaces recovery codes without re-checking TOTP (callers such as
+   * WebAuthnService verify password + WebAuthn assertion first).
+   */
+  public async rotateRecoveryCodes(userId: number): Promise<string[]> {
+    return this.replaceRecoveryCodes(userId);
+  }
+
+  /**
+   * Deletes all recovery codes of the user (called when the last primary MFA
+   * method is removed).
+   */
+  public async clearRecoveryCodes(
+    userId: number,
+    trx?: TransactionOrKnex,
+  ): Promise<void> {
+    await this.recoveryCodeModel.query(trx).where('userId', userId).delete();
   }
 
   /**
@@ -277,8 +403,11 @@ export class TwoFactorService {
     });
   }
 
-  private async getState(userId: number): Promise<UserTwoFactor | undefined> {
-    return this.userTwoFactorModel.query().findById(userId);
+  private async getState(
+    userId: number,
+    trx?: TransactionOrKnex,
+  ): Promise<UserTwoFactor | undefined> {
+    return this.userTwoFactorModel.query(trx).findById(userId);
   }
 
   private hasActivePendingSetup(state?: UserTwoFactor): boolean {
