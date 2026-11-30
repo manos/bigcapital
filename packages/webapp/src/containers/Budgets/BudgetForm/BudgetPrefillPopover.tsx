@@ -14,13 +14,14 @@ import moment from 'moment';
 import React from 'react';
 import intl from 'react-intl-universal';
 import { applyPrefillEntries, parseAmount } from './utils';
-import type { BudgetAccountRow, BudgetFormValues, BudgetPeriod } from './types';
+import type { BudgetFormValues, BudgetPeriod } from './types';
+import type { BudgetAccount } from '@bigcapital/sdk-ts';
 import { AppToaster, Icon, FormattedMessage as T } from '@/components';
 import { useBudgetPrefill } from '@/hooks/query';
 
 interface BudgetPrefillPopoverProps {
   periods: BudgetPeriod[];
-  visibleAccounts: BudgetAccountRow[];
+  visibleAccounts: BudgetAccount[];
 }
 
 /**
@@ -185,6 +186,7 @@ export function BudgetPrefillPopover({
       <Button
         icon={<Icon icon={'history'} />}
         text={intl.get('budget.form.prefill.button')}
+        small
       />
     </Popover>
   );

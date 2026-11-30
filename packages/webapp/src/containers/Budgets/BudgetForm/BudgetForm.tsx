@@ -10,17 +10,16 @@ import {
 import React from 'react';
 import intl from 'react-intl-universal';
 import { useHistory } from 'react-router-dom';
-import '@/style/pages/Budgets/Form.scss';
 import { BudgetEntriesTable } from './BudgetEntriesTable';
 import { BudgetFormSchema } from './BudgetForm.schema';
 import { BudgetFormFloatingActions } from './BudgetFormFloatingActions';
-import { BudgetFormHeaderFields } from './BudgetFormHeaderFields';
+import { BudgetFormHeader } from './BudgetFormHeader';
 import { useBudgetFormContext } from './BudgetFormProvider';
-import { BudgetFormSummary } from './BudgetFormSummary';
 import {
+  getBudgetAccounts,
+  getBudgetAccountTree,
   getBudgetFormInitialValues,
   getBudgetPeriods,
-  getVisibleBudgetAccounts,
   transformBudgetFormToRequest,
 } from './utils';
 import type { BudgetFormValues } from './types';
@@ -41,7 +40,16 @@ interface ApiError {
  * Budget form body.
  */
 function BudgetFormBody() {
+  const { accountTrees } = useBudgetFormContext();
   const { values } = useFormikContext<BudgetFormValues>();
+  const accountTree = React.useMemo(
+    () => getBudgetAccountTree(accountTrees, values.budgetType),
+    [accountTrees, values.budgetType],
+  );
+  const visibleAccounts = React.useMemo(
+    () => getBudgetAccounts(accountTree),
+    [accountTree],
+  );
 
   const periods = React.useMemo(
     () => getBudgetPeriods(values.fromDate, values.toDate),
@@ -56,7 +64,7 @@ function BudgetFormBody() {
         'page-form--budget',
       )}
     >
-      <BudgetFormHeaderFields />
+      <BudgetFormHeader />
 
       <div className={classNames(CLASSES.PAGE_FORM_BODY)}>
         <ErrorMessage
@@ -65,8 +73,11 @@ function BudgetFormBody() {
             <div className={'budget-form__error'}>{message}</div>
           )}
         />
-        <BudgetEntriesTable periods={periods} />
-        <BudgetFormSummary periods={periods} />
+        <BudgetEntriesTable
+          periods={periods}
+          accountTree={accountTree}
+          visibleAccounts={visibleAccounts}
+        />
       </div>
 
       <BudgetFormFloatingActions />
@@ -81,7 +92,7 @@ export function BudgetForm() {
   const history = useHistory();
   const {
     budget,
-    accountRows,
+    accountTrees,
     fiscalYear,
     isNewMode,
     createBudgetMutate,
@@ -113,9 +124,8 @@ export function BudgetForm() {
 
     const submitPayload = getSubmitPayload();
     const periods = getBudgetPeriods(values.fromDate, values.toDate);
-    const visibleAccounts = getVisibleBudgetAccounts(
-      accountRows,
-      values.budgetType,
+    const visibleAccounts = getBudgetAccounts(
+      getBudgetAccountTree(accountTrees, values.budgetType),
     );
     const request = transformBudgetFormToRequest(
       values,

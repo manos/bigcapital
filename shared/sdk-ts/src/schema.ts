@@ -3579,6 +3579,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/budgets/accounts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Retrieves accounts grouped for the budget form. */
+        get: operations["BudgetsController_getBudgetAccounts"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/credit-notes": {
         parameters: {
             query?: never;
@@ -14372,6 +14389,25 @@ export interface components {
              */
             ids: number[];
         };
+        BudgetAccountDto: {
+            id: number;
+            code: string;
+            accountTypeLabel: string;
+            rootType: string;
+        };
+        BudgetAccountTreeRowDto: {
+            /** @example account:12 */
+            id: string;
+            name: string;
+            account?: components["schemas"]["BudgetAccountDto"];
+            children: components["schemas"]["BudgetAccountTreeRowDto"][];
+        };
+        BudgetAccountsResponseDto: {
+            balanceSheet: components["schemas"]["BudgetAccountTreeRowDto"][];
+            profitAndLoss: components["schemas"]["BudgetAccountTreeRowDto"][];
+            /** @description Accounts available only to legacy mixed budgets. */
+            unclassifiedAccounts: components["schemas"]["BudgetAccountTreeRowDto"][];
+        };
         CreditNoteHtmlContentResponseDto: {
             /**
              * @description The HTML content of the credit note
@@ -17117,6 +17153,14 @@ export interface components {
             /** @description Last update date */
             updatedAt: string;
         };
+        BankReconciliationsPaginationDto: {
+            /** @example 42 */
+            total: number;
+            /** @example 1 */
+            page: number;
+            /** @example 20 */
+            pageSize: number;
+        };
         BankReconciliationListMetaDto: {
             accountId: number;
             accountName: string;
@@ -17139,6 +17183,7 @@ export interface components {
         };
         BankReconciliationsListResponseDto: {
             data: components["schemas"]["BankReconciliationResponseDto"][];
+            pagination: components["schemas"]["BankReconciliationsPaginationDto"];
             meta: components["schemas"]["BankReconciliationListMetaDto"];
         };
         CreateBankReconciliationDto: {
@@ -19503,25 +19548,25 @@ export interface components {
              */
             formattedActual: string;
             /**
-             * @description Variance amount (actual - budget)
+             * @description Difference amount (actual - budget)
              * @example 9000
              */
-            variance: number;
+            difference: number;
             /**
-             * @description Formatted variance amount
+             * @description Formatted difference amount
              * @example $9,000.00
              */
-            formattedVariance: string;
+            formattedDifference: string;
             /**
-             * @description Variance percentage of the budget
+             * @description Difference percentage of the budget
              * @example 0.06
              */
-            percentage: number;
+            differencePercentage: number;
             /**
-             * @description Formatted variance percentage
+             * @description Formatted difference percentage
              * @example %6.00
              */
-            formattedPercentage: string;
+            formattedDifferencePercentage: string;
         };
         BudgetVsActualAccountRowDto: {
             /**
@@ -29279,6 +29324,40 @@ export interface operations {
             };
         };
     };
+    BudgetsController_getBudgetAccounts: {
+        parameters: {
+            query?: {
+                /** @description Budget ID used to retain inactive accounts with saved entries. */
+                budgetId?: number;
+            };
+            header: {
+                /** @description Value must be 'Bearer <token>' where <token> is an API key prefixed with 'bc_' or a JWT token. */
+                Authorization: string;
+                /** @description Required if Authorization is a JWT token. The organization ID to operate within. */
+                "organization-id": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BudgetAccountsResponseDto"];
+                };
+            };
+            /** @description The budget was not found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     CreditNotesController_getCreditNotes: {
         parameters: {
             query?: {
@@ -31630,6 +31709,14 @@ export interface operations {
             query: {
                 /** @description Bank account ID */
                 accountId: number;
+                /** @description Page number (1-based), enables pagination */
+                page?: number;
+                /** @description Number of items per page, enables pagination */
+                pageSize?: number;
+                /** @description Column to sort by */
+                columnSortBy?: "reconciled_at" | "period" | "ending_balance" | "status";
+                /** @description Sort order (asc/desc) */
+                sortOrder?: "asc" | "desc";
             };
             header: {
                 /** @description Value must be 'Bearer <token>' where <token> is an API key prefixed with 'bc_' or a JWT token. */
@@ -37407,6 +37494,10 @@ export interface operations {
                 toDate?: string;
                 /** @description How to display the report columns */
                 displayColumnsBy?: "month" | "quarter" | "year";
+                /** @description Whether to display the difference amount column */
+                showDifference?: boolean;
+                /** @description Whether to display the difference percentage column */
+                showDifferencePercentage?: boolean;
                 /** @description Array of account IDs to include */
                 accountsIds?: string[];
                 /** @description Number formatting options (serialized as bracket notation, e.g. numberFormat[precision]=2) */
@@ -37459,10 +37550,10 @@ export interface operations {
                      *                 "formattedBudget": "$150,000.00",
                      *                 "actual": 159000,
                      *                 "formattedActual": "$159,000.00",
-                     *                 "variance": 9000,
-                     *                 "formattedVariance": "$9,000.00",
-                     *                 "percentage": 0.06,
-                     *                 "formattedPercentage": "%6.00"
+                     *                 "difference": 9000,
+                     *                 "formattedDifference": "$9,000.00",
+                     *                 "differencePercentage": 0.06,
+                     *                 "formattedDifferencePercentage": "%6.00"
                      *               }
                      *             ],
                      *             "total": {
@@ -37470,10 +37561,10 @@ export interface operations {
                      *               "formattedBudget": "$150,000.00",
                      *               "actual": 159000,
                      *               "formattedActual": "$159,000.00",
-                     *               "variance": 9000,
-                     *               "formattedVariance": "$9,000.00",
-                     *               "percentage": 0.06,
-                     *               "formattedPercentage": "%6.00"
+                     *               "difference": 9000,
+                     *               "formattedDifference": "$9,000.00",
+                     *               "differencePercentage": 0.06,
+                     *               "formattedDifferencePercentage": "%6.00"
                      *             }
                      *           }
                      *         ],
@@ -37484,10 +37575,10 @@ export interface operations {
                      *             "formattedBudget": "$150,000.00",
                      *             "actual": 159000,
                      *             "formattedActual": "$159,000.00",
-                     *             "variance": 9000,
-                     *             "formattedVariance": "$9,000.00",
-                     *             "percentage": 0.06,
-                     *             "formattedPercentage": "%6.00"
+                     *             "difference": 9000,
+                     *             "formattedDifference": "$9,000.00",
+                     *             "differencePercentage": 0.06,
+                     *             "formattedDifferencePercentage": "%6.00"
                      *           }
                      *         }
                      *       },
@@ -37495,7 +37586,9 @@ export interface operations {
                      *         "budgetId": 1,
                      *         "fromDate": "2024-01-01",
                      *         "toDate": "2024-12-31",
-                     *         "displayColumnsBy": "month"
+                     *         "displayColumnsBy": "month",
+                     *         "showDifference": true,
+                     *         "showDifferencePercentage": true
                      *       },
                      *       "meta": {
                      *         "organizationName": "Bigcapital, Inc.",
