@@ -2226,6 +2226,15 @@
               "example": 12,
               "type": "number"
             }
+          },
+          {
+            "name": "searchKeyword",
+            "required": false,
+            "in": "query",
+            "description": "Search keyword",
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -13502,7 +13511,7 @@
             "name": "sourceYear",
             "required": false,
             "in": "query",
-            "description": "The year to source the actual amounts from. Defaults to the year before the budget start date.",
+            "description": "The year to source actuals from, up to the budget start year. Defaults to the year before the budget start date.",
             "schema": {
               "example": 2023,
               "type": "number"
@@ -13516,6 +13525,19 @@
               "enum": [
                 "balance_sheet",
                 "profit_and_loss"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "name": "basis",
+            "required": false,
+            "in": "query",
+            "description": "Accounting basis for the actuals.",
+            "schema": {
+              "enum": [
+                "cash",
+                "accrual"
               ],
               "type": "string"
             }
@@ -17185,6 +17207,54 @@
                 }
               }
             }
+          }
+        },
+        "tags": [
+          "Bank Rules"
+        ]
+      }
+    },
+    "/api/banking/rules/order": {
+      "put": {
+        "operationId": "BankRulesController_reorderBankRules",
+        "summary": "Updates the matching priority of bank rules.",
+        "parameters": [
+          {
+            "name": "Authorization",
+            "in": "header",
+            "description": "Value must be 'Bearer <token>' where <token> is an API key prefixed with 'bc_' or a JWT token.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "example": "Bearer bc_1234567890abcdef"
+            }
+          },
+          {
+            "name": "organization-id",
+            "in": "header",
+            "description": "Required if Authorization is a JWT token. The organization ID to operate within.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReorderBankRulesDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "The bank rule order was saved."
+          },
+          "409": {
+            "description": "The list of bank rules changed."
           }
         },
         "tags": [
@@ -25828,6 +25898,19 @@
             }
           },
           {
+            "name": "basis",
+            "required": false,
+            "in": "query",
+            "description": "Accounting basis for actuals (defaults to the organization setting)",
+            "schema": {
+              "enum": [
+                "cash",
+                "accrual"
+              ],
+              "type": "string"
+            }
+          },
+          {
             "name": "fromDate",
             "required": false,
             "in": "query",
@@ -25880,15 +25963,23 @@
             }
           },
           {
-            "name": "accountsIds",
+            "name": "budgetAccounts",
             "required": false,
             "in": "query",
-            "description": "Array of account IDs to include",
+            "description": "Include accounts in the selected budget",
             "schema": {
-              "type": "array",
-              "items": {
-                "type": "string"
-              }
+              "default": false,
+              "type": "boolean"
+            }
+          },
+          {
+            "name": "noneTransactions",
+            "required": false,
+            "in": "query",
+            "description": "Include accounts with actual transactions. When both account filters are true, include accounts that match either filter.",
+            "schema": {
+              "default": false,
+              "type": "boolean"
             }
           },
           {
@@ -25979,6 +26070,7 @@
                   },
                   "query": {
                     "budgetId": 1,
+                    "basis": "accrual",
                     "fromDate": "2024-01-01",
                     "toDate": "2024-12-31",
                     "displayColumnsBy": "month",
@@ -46322,7 +46414,6 @@
         },
         "required": [
           "name",
-          "order",
           "applyIfAccountId",
           "applyIfTransactionType",
           "conditionsType",
@@ -46331,6 +46422,26 @@
           "assignAccountId",
           "assignPayee",
           "assignMemo"
+        ]
+      },
+      "ReorderBankRulesDto": {
+        "type": "object",
+        "properties": {
+          "ruleIds": {
+            "description": "All bank rule IDs in descending priority.",
+            "example": [
+              3,
+              1,
+              2
+            ],
+            "type": "array",
+            "items": {
+              "type": "number"
+            }
+          }
+        },
+        "required": [
+          "ruleIds"
         ]
       },
       "EditBankRuleDto": {
@@ -46398,7 +46509,6 @@
         },
         "required": [
           "name",
-          "order",
           "applyIfAccountId",
           "applyIfTransactionType",
           "conditionsType",
@@ -53838,12 +53948,13 @@
           },
           "differencePercentage": {
             "type": "number",
-            "description": "Difference percentage of the budget",
+            "description": "Difference divided by the budget, or null when the budget is zero",
+            "nullable": true,
             "example": 0.06
           },
           "formattedDifferencePercentage": {
             "type": "string",
-            "description": "Formatted difference percentage",
+            "description": "Formatted difference percentage, empty when the budget is zero",
             "example": "%6.00"
           }
         },
@@ -53906,6 +54017,60 @@
           "total"
         ]
       },
+      "BudgetVsActualStatementRowDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Statement row identifier"
+          },
+          "name": {
+            "type": "string",
+            "description": "Statement row label"
+          },
+          "nodeType": {
+            "type": "string",
+            "enum": [
+              "ACCOUNT",
+              "SECTION",
+              "TOTAL"
+            ]
+          },
+          "accountId": {
+            "type": "number",
+            "description": "Account ID for account rows"
+          },
+          "cells": {
+            "description": "Period cells",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BudgetVsActualCellDto"
+            }
+          },
+          "total": {
+            "description": "Total cell",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/BudgetVsActualCellDto"
+              }
+            ]
+          },
+          "children": {
+            "description": "Child statement rows",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BudgetVsActualStatementRowDto"
+            }
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "nodeType",
+          "cells",
+          "total"
+        ]
+      },
       "BudgetVsActualReportDataDto": {
         "type": "object",
         "properties": {
@@ -53926,6 +54091,13 @@
           "totals": {
             "type": "object",
             "description": "The report totals"
+          },
+          "rows": {
+            "description": "Statement hierarchy for Profit & Loss and Balance Sheet budgets",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BudgetVsActualStatementRowDto"
+            }
           }
         },
         "required": [
@@ -53961,8 +54133,12 @@
         "type": "object",
         "properties": {
           "table": {
-            "type": "object",
-            "description": "The report table columns and rows"
+            "description": "The report table columns and rows",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/FinancialTableDataDto"
+              }
+            ]
           },
           "query": {
             "type": "object",

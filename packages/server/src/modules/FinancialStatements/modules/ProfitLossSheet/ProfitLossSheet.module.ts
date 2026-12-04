@@ -23,6 +23,6 @@ import { ProfitLossSheetApplication } from './ProfitLossSheetApplication';
     ProfitLossSheetMeta,
     ProfitLossSheetRepository,
   ],
-  exports: [ProfitLossSheetApplication],
+  exports: [ProfitLossSheetApplication, ProfitLossSheetService],
 })
 export class ProfitLossSheetModule {}

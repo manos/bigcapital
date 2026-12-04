@@ -22,7 +22,8 @@ import {
   CashflowAction,
   PreferencesAbility,
   TaxRateAction,
-  BudgetAction,
+  BUDGET_VIEW_PERMISSION,
+  BUDGET_VS_ACTUAL_PERMISSION,
 } from '@/constants/abilityOption';
 import { Features } from '@/constants/features';
 import {
@@ -46,7 +47,7 @@ export interface SidebarMenuItem {
   dialogName?: DialogsName;
   divider?: boolean;
   feature?: string;
-  permission?: SidebarMenuItemPermission;
+  permission?: SidebarMenuItemPermission | SidebarMenuItemPermission[];
   aiAssistant?: boolean;
   children?: SidebarMenuItem[];
 }
@@ -447,10 +448,7 @@ export const SidebarMenu: SidebarMenuItem[] = applyExtensionSidebarItems([
                 href: '/budgets',
                 type: ISidebarMenuItemType.Link,
                 feature: Features.Budgeting,
-                permission: {
-                  subject: AbilitySubject.Budget,
-                  ability: BudgetAction.View,
-                },
+                permission: BUDGET_VIEW_PERMISSION,
               },
               {
                 text: <T id={'sidebar.recurring_journals'} />,
@@ -737,10 +735,7 @@ export const SidebarMenu: SidebarMenuItem[] = applyExtensionSidebarItems([
             href: '/financial-reports/budget-vs-actual',
             type: ISidebarMenuItemType.Link,
             feature: Features.Budgeting,
-            permission: {
-              subject: AbilitySubject.Report,
-              ability: ReportsAction.READ_BUDGET_VS_ACTUAL,
-            },
+            permission: [BUDGET_VIEW_PERMISSION, BUDGET_VS_ACTUAL_PERMISSION],
           },
         ],
       },
