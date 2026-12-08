@@ -12,9 +12,12 @@ interface ExtensionModule {
   default?: WebappExtension;
 }
 
-const extensionModules = import.meta.glob<ExtensionModule>('./*/index.{ts,tsx}', {
-  eager: true,
-});
+const extensionModules = import.meta.glob<ExtensionModule>(
+  './*/index.{ts,tsx}',
+  {
+    eager: true,
+  },
+);
 
 const loadedExtensions: WebappExtension[] = Object.entries(extensionModules)
   .sort(([a], [b]) => a.localeCompare(b))
@@ -45,7 +48,9 @@ export function getExtensionHomepageViews(): ExtensionHomepageView[] {
     .sort((a, b) => (a.order ?? 100) - (b.order ?? 100));
 }
 
-function buildSubmenuOverlay(submenu: ExtensionSidebarSubmenu): SidebarMenuItem {
+function buildSubmenuOverlay(
+  submenu: ExtensionSidebarSubmenu,
+): SidebarMenuItem {
   return {
     text: submenu.text,
     type: ISidebarMenuItemType.Overlay,
@@ -70,7 +75,10 @@ function appendToOverlayById(
       item.overlayId === overlayId
     ) {
       const existingChildren = [...(item.children ?? [])];
-      const byGroup = new Map<string, { label: React.ReactNode; items: SidebarMenuItem[] }>();
+      const byGroup = new Map<
+        string,
+        { label: React.ReactNode; items: SidebarMenuItem[] }
+      >();
 
       for (const entry of additions) {
         const key = String(entry.submenuGroupTitle ?? '__default__');

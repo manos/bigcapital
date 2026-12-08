@@ -215,8 +215,7 @@ export function IncomeExpenseBarChart({
   const ticks = buildTicks(0, maxVal, 4);
   const yMax = ticks[ticks.length - 1] || 1;
 
-  const yFor = (v: number) =>
-    padT + innerH - (Math.max(0, v) / yMax) * innerH;
+  const yFor = (v: number) => padT + innerH - (Math.max(0, v) / yMax) * innerH;
   const groupW = innerW / Math.max(data.length, 1);
   const barW = Math.min(11, Math.max(4, groupW * 0.34));
 
@@ -371,7 +370,14 @@ export function TopExpensesDonutChart({
 
   return (
     <DonutContainer>
-      <div style={{ position: 'relative', width: size, height: size, flexShrink: 0 }}>
+      <div
+        style={{
+          position: 'relative',
+          width: size,
+          height: size,
+          flexShrink: 0,
+        }}
+      >
         <svg viewBox={`0 0 ${size} ${size}`} width={size} height={size}>
           <circle
             cx={cx}
@@ -391,10 +397,15 @@ export function TopExpensesDonutChart({
                 r={radius}
                 fill="none"
                 stroke={seg.color}
-                strokeWidth={hoveredIdx === seg.idx ? strokeWidth + 4 : strokeWidth}
+                strokeWidth={
+                  hoveredIdx === seg.idx ? strokeWidth + 4 : strokeWidth
+                }
                 strokeDasharray={seg.dashArray}
                 strokeDashoffset={seg.dashOffset}
-                style={{ cursor: 'pointer', transition: 'stroke-width 0.15s ease' }}
+                style={{
+                  cursor: 'pointer',
+                  transition: 'stroke-width 0.15s ease',
+                }}
                 onMouseEnter={() => setHoveredIdx(seg.idx)}
                 onMouseLeave={() => setHoveredIdx(null)}
               />
@@ -432,7 +443,9 @@ export function TopExpensesDonutChart({
             >
               <LegendDot style={{ background: seg.color }} />
               <LegendName title={seg.name}>{seg.name}</LegendName>
-              <LegendAmount>{formatCurrency(seg.amount, currency)}</LegendAmount>
+              <LegendAmount>
+                {formatCurrency(seg.amount, currency)}
+              </LegendAmount>
             </LegendRow>
           ))
         )}

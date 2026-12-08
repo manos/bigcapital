@@ -212,6 +212,15 @@ function ManualJournalActionsBarInner({
         <NavbarDivider />
       </NavbarGroup>
       <NavbarGroup align={Alignment.RIGHT}>
+        <Can I={ManualJournalAction.View} a={AbilitySubject.ManualJournal}>
+          <Button
+            minimal
+            icon="document"
+            text={<T id="journal_template.action_label" />}
+            onClick={() => history.push('/manual-journals/templates')}
+          />
+          <NavbarDivider />
+        </Can>
         <DashboardSearchButton
           value={searchKeyword}
           onChange={(searchKeyword) =>

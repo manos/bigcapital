@@ -13,19 +13,24 @@ import {
   startRegistration,
 } from '@simplewebauthn/browser';
 import moment from 'moment';
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import intl from 'react-intl-universal';
 import styled from 'styled-components';
 import type { WebAuthnCredential } from '@bigcapital/sdk-ts';
 import { AppToaster } from '@/components';
 import { TwoFactorRecoveryCodes } from '@/containers/TwoFactor/TwoFactorRecoveryCodes';
-import { getTwoFactorErrorMessage } from '@/containers/TwoFactor/utils';
+import {
+  getTwoFactorErrorMessage,
+  getTwoFactorErrorType,
+  TWO_FACTOR_ERROR_TYPES,
+} from '@/containers/TwoFactor/utils';
 import {
   useConfirmWebAuthnRecoveryCodes,
   useConfirmWebAuthnRegistration,
   useDeleteWebAuthnCredential,
   useRenameWebAuthnCredential,
   useStartWebAuthnDelete,
+  useStartWebAuthnGoogleReauth,
   useStartWebAuthnRecoveryCodes,
   useStartWebAuthnRegisterReauth,
   useStartWebAuthnRegistration,
@@ -59,10 +64,18 @@ export function WebAuthnSettings() {
   const [addReauthMethod, setAddReauthMethod] = useState<
     'key' | 'totp' | 'recovery' | null
   >(null);
+  const [deleteReauthMethod, setDeleteReauthMethod] = useState<
+    'key' | 'totp' | 'recovery'
+  >('key');
+  const [googleReauthToken, setGoogleReauthToken] = useState<string | null>(
+    null,
+  );
   const [registering, setRegistering] = useState(false);
   const [regenerating, setRegenerating] = useState(false);
   const [deleting, setDeleting] = useState(false);
 
+  const { mutateAsync: startGoogleReauth, isPending: isStartingGoogleReauth } =
+    useStartWebAuthnGoogleReauth();
   const { mutateAsync: startRegReauth } = useStartWebAuthnRegisterReauth();
   const { mutateAsync: startReg } = useStartWebAuthnRegistration();
   const { mutateAsync: confirmReg } = useConfirmWebAuthnRegistration();
@@ -78,10 +91,48 @@ export function WebAuthnSettings() {
   const recoveryCodesRemaining = data?.recoveryCodesRemaining ?? 0;
   const hasPassword = data?.hasPassword ?? true;
   const totpEnabled = data?.totpEnabled ?? false;
+  const googleReauthAvailable = data?.googleReauthAvailable ?? false;
   const hasExistingMfa = credentials.length > 0 || totpEnabled;
   const defaultAddReauthMethod: 'key' | 'totp' | 'recovery' =
     credentials.length > 0 ? 'key' : totpEnabled ? 'totp' : 'recovery';
   const activeAddReauthMethod = addReauthMethod ?? defaultAddReauthMethod;
+  const needsGoogleReauth =
+    !hasPassword &&
+    (credentials.length === 0 || activeAddReauthMethod !== 'key');
+
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const token = params.get('webauthn_reauth');
+    const err = params.get('webauthn_reauth_error');
+    if (!token && !err) return;
+
+    const target = window.sessionStorage.getItem('bc_google_reauth_target');
+    if (target === 'totp') return;
+    window.sessionStorage.removeItem('bc_google_reauth_target');
+
+    params.delete('webauthn_reauth');
+    params.delete('webauthn_reauth_error');
+    const nextSearch = params.toString();
+    const nextUrl = `${window.location.pathname}${
+      nextSearch ? `?${nextSearch}` : ''
+    }${window.location.hash}`;
+    window.history.replaceState({}, '', nextUrl);
+
+    if (token) {
+      if (target === 'webauthn:totp') {
+        setAddReauthMethod('totp');
+      } else if (target === 'webauthn:recovery') {
+        setAddReauthMethod('recovery');
+      }
+      setGoogleReauthToken(token);
+      setMode({ kind: 'add' });
+    } else if (err) {
+      AppToaster.show({
+        message: intl.get('webauthn.google_reauth_failed'),
+        intent: Intent.DANGER,
+      });
+    }
+  }, []);
 
   const toIdle = () => {
     setMode({ kind: 'idle' });
@@ -90,6 +141,25 @@ export function WebAuthnSettings() {
     setTotpCode('');
     setRecoveryCode('');
     setAddReauthMethod(null);
+    setDeleteReauthMethod('key');
+    setGoogleReauthToken(null);
+  };
+
+  const handleGoogleReauthStart = async () => {
+    try {
+      const target =
+        hasExistingMfa && activeAddReauthMethod === 'totp'
+          ? 'webauthn:totp'
+          : hasExistingMfa && activeAddReauthMethod === 'recovery'
+            ? 'webauthn:recovery'
+            : 'webauthn';
+      window.sessionStorage.setItem('bc_google_reauth_target', target);
+      const { redirectUrl } = await startGoogleReauth();
+      window.location.assign(redirectUrl);
+    } catch (error) {
+      window.sessionStorage.removeItem('bc_google_reauth_target');
+      showError(error);
+    }
   };
 
   const handleAddSubmit = async (event: React.FormEvent) => {
@@ -97,6 +167,7 @@ export function WebAuthnSettings() {
     const trimmed = keyName.trim();
     if (!trimmed) return;
     if (hasPassword && !password) return;
+    if (needsGoogleReauth && !googleReauthToken) return;
     if (hasExistingMfa && activeAddReauthMethod === 'totp' && !totpCode.trim())
       return;
     if (
@@ -109,11 +180,16 @@ export function WebAuthnSettings() {
     try {
       let reauthPayload: {
         password?: string;
+        googleReauthToken?: string;
         code?: string;
         recoveryCode?: string;
         reauthChallengeToken?: string;
         reauthCredentialJson?: string;
       } = hasPassword ? { password } : {};
+
+      if (needsGoogleReauth && googleReauthToken) {
+        reauthPayload = { ...reauthPayload, googleReauthToken };
+      }
 
       if (hasExistingMfa) {
         if (activeAddReauthMethod === 'totp') {
@@ -137,6 +213,7 @@ export function WebAuthnSettings() {
       }
 
       const options = await startReg(reauthPayload);
+      setGoogleReauthToken(null);
       const attestation = await startRegistration({
         optionsJSON: JSON.parse(options.optionsJson),
       });
@@ -166,6 +243,14 @@ export function WebAuthnSettings() {
           intent: Intent.WARNING,
         });
       } else {
+        // Clear the Google proof when the server signals it expired or was rejected
+        // so the user can restart Google reauthentication without cancelling.
+        if (
+          getTwoFactorErrorType(error) ===
+          TWO_FACTOR_ERROR_TYPES.WEBAUTHN_GOOGLE_REAUTH_REQUIRED
+        ) {
+          setGoogleReauthToken(null);
+        }
         showError(error);
       }
     } finally {
@@ -192,10 +277,23 @@ export function WebAuthnSettings() {
     event.preventDefault();
     if (mode.kind !== 'delete') return;
     if (hasPassword && !password) return;
+    if (deleteReauthMethod === 'totp' && !totpCode.trim()) return;
+    if (deleteReauthMethod === 'recovery' && !recoveryCode.trim()) return;
     setDeleting(true);
     try {
-      if (hasPassword) {
-        await deleteCred({ id: mode.credential.id, password });
+      const basePayload = hasPassword ? { password } : {};
+      if (deleteReauthMethod === 'totp') {
+        await deleteCred({
+          id: mode.credential.id,
+          ...basePayload,
+          code: totpCode.trim(),
+        });
+      } else if (deleteReauthMethod === 'recovery') {
+        await deleteCred({
+          id: mode.credential.id,
+          ...basePayload,
+          recoveryCode: recoveryCode.trim(),
+        });
       } else {
         const options = await startDelete({ id: mode.credential.id });
         const assertion = await startAuthentication({
@@ -203,6 +301,7 @@ export function WebAuthnSettings() {
         });
         await deleteCred({
           id: mode.credential.id,
+          ...basePayload,
           challengeToken: options.challengeToken,
           credentialJson: JSON.stringify(assertion),
         });
@@ -279,135 +378,171 @@ export function WebAuthnSettings() {
         <TwoFactorRecoveryCodes codes={mode.codes} onDone={toIdle} />
       )}
 
-      {mode.kind === 'add' && (
-        <form onSubmit={handleAddSubmit}>
+      {mode.kind === 'add' && needsGoogleReauth && !googleReauthToken && (
+        <div>
           <Text className={Classes.TEXT_MUTED}>
-            {intl.get(
-              hasExistingMfa
-                ? activeAddReauthMethod === 'totp'
-                  ? 'webauthn.add_reauth_totp_hint'
-                  : activeAddReauthMethod === 'recovery'
-                    ? 'webauthn.add_reauth_recovery_hint'
-                    : 'webauthn.add_reauth_key_hint'
-                : 'webauthn.add_hint',
-            )}
+            {intl.get('webauthn.google_reauth_hint')}
           </Text>
-          <FormGroup label={intl.get('webauthn.key_name_label')}>
-            <InputGroup
-              value={keyName}
-              onChange={(e) => setKeyName(e.target.value)}
-              placeholder={intl.get('webauthn.key_name_placeholder')}
-              maxLength={100}
-              autoFocus
-              data-testId="webauthn-add-name"
-            />
-          </FormGroup>
-          {hasPassword && (
-            <FormGroup label={intl.get('password')}>
-              <InputGroup
-                type="password"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                autoComplete="current-password"
-                data-testId="webauthn-add-password"
-              />
-            </FormGroup>
-          )}
-          {hasExistingMfa && activeAddReauthMethod === 'totp' && (
-            <FormGroup label={intl.get('two_factor.code_label')}>
-              <InputGroup
-                value={totpCode}
-                onChange={(e) => setTotpCode(e.target.value)}
-                autoComplete="one-time-code"
-                inputMode="numeric"
-                maxLength={10}
-                data-testId="webauthn-add-totp-code"
-              />
-            </FormGroup>
-          )}
-          {hasExistingMfa && activeAddReauthMethod === 'recovery' && (
-            <FormGroup label={intl.get('two_factor.recovery_code_label')}>
-              <InputGroup
-                value={recoveryCode}
-                onChange={(e) => setRecoveryCode(e.target.value)}
-                placeholder="xxxx-xxxx-xxxx-xxxx"
-                maxLength={64}
-                data-testId="webauthn-add-recovery-code"
-              />
-            </FormGroup>
-          )}
-          {hasExistingMfa && (
-            <Actions>
-              {credentials.length > 0 && activeAddReauthMethod !== 'key' && (
-                <Button
-                  minimal
-                  small
-                  onClick={() => {
-                    setTotpCode('');
-                    setRecoveryCode('');
-                    setAddReauthMethod('key');
-                  }}
-                  disabled={registering}
-                >
-                  {intl.get('webauthn.use_existing_key_instead')}
-                </Button>
+          <Actions>
+            {googleReauthAvailable && (
+              <Button
+                intent={Intent.PRIMARY}
+                loading={isStartingGoogleReauth}
+                onClick={handleGoogleReauthStart}
+                data-testId="webauthn-google-reauth-start"
+              >
+                {intl.get('webauthn.google_reauth_button')}
+              </Button>
+            )}
+            {credentials.length > 0 && (
+              <Button
+                minimal
+                small
+                onClick={() => setAddReauthMethod('key')}
+                disabled={isStartingGoogleReauth}
+              >
+                {intl.get('webauthn.use_existing_key_instead')}
+              </Button>
+            )}
+            <Button onClick={toIdle} disabled={isStartingGoogleReauth}>
+              {intl.get('cancel')}
+            </Button>
+          </Actions>
+        </div>
+      )}
+
+      {mode.kind === 'add' &&
+        (!needsGoogleReauth || Boolean(googleReauthToken)) && (
+          <form onSubmit={handleAddSubmit}>
+            <Text className={Classes.TEXT_MUTED}>
+              {intl.get(
+                hasExistingMfa
+                  ? activeAddReauthMethod === 'totp'
+                    ? 'webauthn.add_reauth_totp_hint'
+                    : activeAddReauthMethod === 'recovery'
+                      ? 'webauthn.add_reauth_recovery_hint'
+                      : 'webauthn.add_reauth_key_hint'
+                  : googleReauthToken
+                    ? 'webauthn.google_reauth_verified_hint'
+                    : 'webauthn.add_hint',
               )}
-              {totpEnabled && activeAddReauthMethod !== 'totp' && (
-                <Button
-                  minimal
-                  small
-                  onClick={() => {
-                    setRecoveryCode('');
-                    setAddReauthMethod('totp');
-                  }}
-                  disabled={registering}
-                >
-                  {intl.get('webauthn.use_totp_code_instead')}
-                </Button>
-              )}
-              {recoveryCodesRemaining > 0 &&
-                activeAddReauthMethod !== 'recovery' && (
+            </Text>
+            <FormGroup label={intl.get('webauthn.key_name_label')}>
+              <InputGroup
+                value={keyName}
+                onChange={(e) => setKeyName(e.target.value)}
+                placeholder={intl.get('webauthn.key_name_placeholder')}
+                maxLength={100}
+                autoFocus
+                data-testId="webauthn-add-name"
+              />
+            </FormGroup>
+            {hasPassword && (
+              <FormGroup label={intl.get('password')}>
+                <InputGroup
+                  type="password"
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  autoComplete="current-password"
+                  data-testId="webauthn-add-password"
+                />
+              </FormGroup>
+            )}
+            {hasExistingMfa && activeAddReauthMethod === 'totp' && (
+              <FormGroup label={intl.get('two_factor.code_label')}>
+                <InputGroup
+                  value={totpCode}
+                  onChange={(e) => setTotpCode(e.target.value)}
+                  autoComplete="one-time-code"
+                  inputMode="numeric"
+                  maxLength={10}
+                  data-testId="webauthn-add-totp-code"
+                />
+              </FormGroup>
+            )}
+            {hasExistingMfa && activeAddReauthMethod === 'recovery' && (
+              <FormGroup label={intl.get('two_factor.recovery_code_label')}>
+                <InputGroup
+                  value={recoveryCode}
+                  onChange={(e) => setRecoveryCode(e.target.value)}
+                  placeholder="xxxx-xxxx-xxxx-xxxx"
+                  maxLength={64}
+                  data-testId="webauthn-add-recovery-code"
+                />
+              </FormGroup>
+            )}
+            {hasExistingMfa && (
+              <Actions>
+                {credentials.length > 0 && activeAddReauthMethod !== 'key' && (
                   <Button
                     minimal
                     small
                     onClick={() => {
                       setTotpCode('');
-                      setAddReauthMethod('recovery');
+                      setRecoveryCode('');
+                      setAddReauthMethod('key');
                     }}
                     disabled={registering}
-                    data-testId="webauthn-add-use-recovery"
                   >
-                    {intl.get('webauthn.use_recovery_code_instead')}
+                    {intl.get('webauthn.use_existing_key_instead')}
                   </Button>
                 )}
+                {totpEnabled && activeAddReauthMethod !== 'totp' && (
+                  <Button
+                    minimal
+                    small
+                    onClick={() => {
+                      setRecoveryCode('');
+                      setAddReauthMethod('totp');
+                    }}
+                    disabled={registering}
+                  >
+                    {intl.get('webauthn.use_totp_code_instead')}
+                  </Button>
+                )}
+                {recoveryCodesRemaining > 0 &&
+                  activeAddReauthMethod !== 'recovery' && (
+                    <Button
+                      minimal
+                      small
+                      onClick={() => {
+                        setTotpCode('');
+                        setAddReauthMethod('recovery');
+                      }}
+                      disabled={registering}
+                      data-testId="webauthn-add-use-recovery"
+                    >
+                      {intl.get('webauthn.use_recovery_code_instead')}
+                    </Button>
+                  )}
+              </Actions>
+            )}
+            <Actions>
+              <Button
+                type="submit"
+                icon="key"
+                intent={Intent.PRIMARY}
+                loading={registering}
+                disabled={
+                  !keyName.trim() ||
+                  (hasPassword && !password) ||
+                  (hasExistingMfa &&
+                    activeAddReauthMethod === 'totp' &&
+                    !totpCode.trim()) ||
+                  (hasExistingMfa &&
+                    activeAddReauthMethod === 'recovery' &&
+                    !recoveryCode.trim())
+                }
+                data-testId="webauthn-add-confirm"
+              >
+                {intl.get('webauthn.register_button')}
+              </Button>
+              <Button onClick={toIdle} disabled={registering}>
+                {intl.get('cancel')}
+              </Button>
             </Actions>
-          )}
-          <Actions>
-            <Button
-              type="submit"
-              icon="key"
-              intent={Intent.PRIMARY}
-              loading={registering}
-              disabled={
-                !keyName.trim() ||
-                (hasPassword && !password) ||
-                (hasExistingMfa &&
-                  activeAddReauthMethod === 'totp' &&
-                  !totpCode.trim()) ||
-                (hasExistingMfa &&
-                  activeAddReauthMethod === 'recovery' &&
-                  !recoveryCode.trim())
-              }
-              data-testId="webauthn-add-confirm"
-            >
-              {intl.get('webauthn.register_button')}
-            </Button>
-            <Button onClick={toIdle} disabled={registering}>
-              {intl.get('cancel')}
-            </Button>
-          </Actions>
-        </form>
-      )}
+          </form>
+        )}
 
       {mode.kind === 'rename' && (
         <form onSubmit={handleRenameSubmit}>
@@ -440,9 +575,13 @@ export function WebAuthnSettings() {
         <form onSubmit={handleDeleteSubmit}>
           <Text className={Classes.TEXT_MUTED}>
             {intl.get(
-              hasPassword
-                ? 'webauthn.remove_hint'
-                : 'webauthn.remove_key_only_hint',
+              deleteReauthMethod === 'totp'
+                ? 'webauthn.remove_totp_hint'
+                : deleteReauthMethod === 'recovery'
+                  ? 'webauthn.remove_recovery_hint'
+                  : hasPassword
+                    ? 'webauthn.remove_hint'
+                    : 'webauthn.remove_key_only_hint',
               { name: mode.credential.name },
             )}
           </Text>
@@ -458,17 +597,89 @@ export function WebAuthnSettings() {
               />
             </FormGroup>
           )}
+          {deleteReauthMethod === 'totp' && (
+            <FormGroup label={intl.get('two_factor.code_label')}>
+              <InputGroup
+                value={totpCode}
+                onChange={(e) => setTotpCode(e.target.value)}
+                autoComplete="one-time-code"
+                inputMode="numeric"
+                maxLength={10}
+                data-testId="webauthn-delete-totp-code"
+              />
+            </FormGroup>
+          )}
+          {deleteReauthMethod === 'recovery' && (
+            <FormGroup label={intl.get('two_factor.recovery_code_label')}>
+              <InputGroup
+                value={recoveryCode}
+                onChange={(e) => setRecoveryCode(e.target.value)}
+                placeholder="xxxx-xxxx-xxxx-xxxx"
+                maxLength={64}
+                data-testId="webauthn-delete-recovery-code"
+              />
+            </FormGroup>
+          )}
+          <Actions>
+            {deleteReauthMethod !== 'key' && supported && (
+              <Button
+                minimal
+                small
+                onClick={() => {
+                  setTotpCode('');
+                  setRecoveryCode('');
+                  setDeleteReauthMethod('key');
+                }}
+                disabled={deleting}
+              >
+                {intl.get('webauthn.use_existing_key_instead')}
+              </Button>
+            )}
+            {totpEnabled && deleteReauthMethod !== 'totp' && (
+              <Button
+                minimal
+                small
+                onClick={() => {
+                  setRecoveryCode('');
+                  setDeleteReauthMethod('totp');
+                }}
+                disabled={deleting}
+              >
+                {intl.get('webauthn.use_totp_code_instead')}
+              </Button>
+            )}
+            {recoveryCodesRemaining > 0 &&
+              deleteReauthMethod !== 'recovery' && (
+                <Button
+                  minimal
+                  small
+                  onClick={() => {
+                    setTotpCode('');
+                    setDeleteReauthMethod('recovery');
+                  }}
+                  disabled={deleting}
+                  data-testId="webauthn-delete-use-recovery"
+                >
+                  {intl.get('webauthn.use_recovery_code_instead')}
+                </Button>
+              )}
+          </Actions>
           <Actions>
             <Button
               type="submit"
               intent={Intent.DANGER}
               loading={deleting}
-              disabled={hasPassword ? !password : !supported}
+              disabled={
+                (hasPassword && !password) ||
+                (deleteReauthMethod === 'key' && !supported) ||
+                (deleteReauthMethod === 'totp' && !totpCode.trim()) ||
+                (deleteReauthMethod === 'recovery' && !recoveryCode.trim())
+              }
               data-testId="webauthn-delete-confirm"
             >
-              {hasPassword
-                ? intl.get('webauthn.remove_button')
-                : intl.get('webauthn.remove_with_key_button')}
+              {deleteReauthMethod === 'key'
+                ? intl.get('webauthn.remove_with_key_button')
+                : intl.get('webauthn.remove_button')}
             </Button>
             <Button onClick={toIdle} disabled={deleting}>
               {intl.get('cancel')}
@@ -571,6 +782,11 @@ export function WebAuthnSettings() {
                       intent={Intent.DANGER}
                       onClick={() => {
                         setPassword('');
+                        setTotpCode('');
+                        setRecoveryCode('');
+                        setDeleteReauthMethod(
+                          supported ? 'key' : totpEnabled ? 'totp' : 'recovery',
+                        );
                         setMode({ kind: 'delete', credential: cred });
                       }}
                     >

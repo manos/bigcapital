@@ -97,6 +97,44 @@ function parseJsonPayload<T>(raw: string): T | null {
   }
 }
 
+type RegistrationAuthMeta =
+  | { a: 'webauthn'; cid: number }
+  | { a: 'totp' }
+  | { a: 'recovery'; rcid: number }
+  | { a: 'password' }
+  | { a: 'google' };
+
+function encodeChallenge(
+  challenge: string,
+  meta?: RegistrationAuthMeta,
+): string {
+  if (!meta) return challenge;
+  return JSON.stringify({ c: challenge, ...meta });
+}
+
+function decodeChallenge(raw: string): {
+  challenge: string;
+  meta?: RegistrationAuthMeta;
+} {
+  if (raw.startsWith('{')) {
+    try {
+      const parsed = JSON.parse(raw) as {
+        c?: string;
+      } & Partial<RegistrationAuthMeta>;
+      if (parsed && typeof parsed.c === 'string') {
+        const { c, ...rest } = parsed;
+        return {
+          challenge: c,
+          meta: rest.a ? (rest as RegistrationAuthMeta) : undefined,
+        };
+      }
+    } catch {
+      // Fall through to raw string.
+    }
+  }
+  return { challenge: raw };
+}
+
 function toView(row: UserWebAuthnCredential): WebAuthnCredentialView {
   return {
     id: row.id,
@@ -199,6 +237,114 @@ export class WebAuthnService {
   }
 
   /**
+   * Whether fresh Google OAuth reauthentication is available for this user.
+   */
+  public async canUseGoogleReauth(userId: number): Promise<boolean> {
+    if (!this.configService.get<boolean>('google.enabled')) {
+      return false;
+    }
+    const user = await this.systemUserModel.query().findById(userId);
+    return Boolean(user?.googleId);
+  }
+
+  /**
+   * Starts fresh account-bound Google reauthentication for enrolling a first
+   * passkey on a passwordless Google-only account.
+   */
+  public async startGoogleReauth(
+    userId: number,
+  ): Promise<{ redirectUrl: string }> {
+    if (!this.configService.get<boolean>('google.enabled')) {
+      throw new ServiceError(
+        TWO_FACTOR_ERRORS.VERIFICATION_FAILED,
+        'Google sign-in is not configured on this instance.',
+        null,
+        HttpStatus.BAD_REQUEST,
+      );
+    }
+    const user = await this.systemUserModel.query().findById(userId);
+    if (!user?.googleId) {
+      throw new ServiceError(
+        TWO_FACTOR_ERRORS.VERIFICATION_FAILED,
+        'No Google account is linked to this user.',
+        null,
+        HttpStatus.BAD_REQUEST,
+      );
+    }
+    const pendingToken = randomToken();
+    await this.storeChallenge({
+      tokenKey: this.tokenKey('google_reauth_pending', pendingToken),
+      userId,
+      purpose: 'google_reauth_pending',
+      challenge: user.googleId,
+    });
+    return {
+      redirectUrl: `/api/auth/google?reauth=${encodeURIComponent(pendingToken)}`,
+    };
+  }
+
+  /**
+   * Completes account-bound Google reauthentication inside GoogleStrategy
+   * before normal sign-in/sign-up runs, verifying that the returned Google
+   * profile id matches the initiating user's linked Google account without
+   * creating a new user or workspace on mismatch.
+   */
+  public async verifyGoogleReauthProfile(
+    pendingToken: string,
+    profile: { id?: string },
+  ): Promise<{ user: SystemUser; proofToken: string } | null> {
+    if (!pendingToken || !profile?.id) {
+      return null;
+    }
+    const pendingRow = await this.consumeChallenge(
+      this.tokenKey('google_reauth_pending', pendingToken),
+      'google_reauth_pending',
+      null,
+    );
+    if (
+      !pendingRow ||
+      !pendingRow.userId ||
+      pendingRow.challenge !== profile.id
+    ) {
+      return null;
+    }
+    const user = await this.systemUserModel.query().findById(pendingRow.userId);
+    if (!user || user.active === false || user.googleId !== profile.id) {
+      return null;
+    }
+    const proofToken = randomToken();
+    await this.storeChallenge({
+      tokenKey: this.tokenKey('google_reauth', proofToken),
+      userId: user.id,
+      purpose: 'google_reauth',
+      challenge: user.googleId,
+    });
+    return { user, proofToken };
+  }
+
+  /**
+   * Consumes a single-use account-bound Google reauthentication proof token.
+   */
+  public async consumeGoogleReauthProof(
+    userId: number,
+    proofToken?: string,
+  ): Promise<boolean> {
+    if (!proofToken) {
+      return false;
+    }
+    const user = await this.systemUserModel.query().findById(userId);
+    if (!user?.googleId) {
+      return false;
+    }
+    const googleRow = await this.consumeChallenge(
+      this.tokenKey('google_reauth', proofToken),
+      'google_reauth',
+      userId,
+    );
+    return Boolean(googleRow && googleRow.challenge === user.googleId);
+  }
+
+  /**
    * Lists registered security keys and passkeys for the user (no public keys).
    */
   public async listCredentials(
@@ -266,7 +412,7 @@ export class WebAuthnService {
       existing?: UserWebAuthnCredential[];
       requiresPassword?: boolean;
     },
-  ): Promise<void> {
+  ): Promise<UserWebAuthnCredential> {
     const existing =
       prefetched?.existing ??
       (await this.credentialModel.query().where('userId', userId));
@@ -313,6 +459,7 @@ export class WebAuthnService {
         HttpStatus.BAD_REQUEST,
       );
     }
+    return verifierCred;
   }
 
   /**
@@ -321,9 +468,11 @@ export class WebAuthnService {
    *
    * Settings registrations (`purpose === 'register'`) require step-up
    * reauthentication before issuing a challenge:
-   *  - current password whenever the account has a password, AND
-   *  - an existing factor (WebAuthn assertion via `/register/reauth/start` or
-   *    TOTP code) whenever any MFA method is already enrolled.
+   *  - current password whenever the account has a password,
+   *  - fresh account-bound Google reauthentication for first enrollment on
+   *    passwordless Google-only accounts, AND
+   *  - an existing factor (WebAuthn assertion via `/register/reauth/start`,
+   *    TOTP code, or unused recovery code) whenever MFA is already enrolled.
    */
   public async startRegistration(
     userId: number,
@@ -332,6 +481,7 @@ export class WebAuthnService {
       boundChallengeToken?: string;
       reauth?: {
         password?: string;
+        googleReauthToken?: string;
         code?: string;
         recoveryCode?: string;
         reauthChallengeToken?: string;
@@ -348,6 +498,9 @@ export class WebAuthnService {
     const totpEnabled = await this.twoFactorService.isEnabled(userId);
     const hasExistingMfa = existing.length > 0 || totpEnabled;
     const purpose = options?.purpose ?? 'register';
+    const requiresPassword = Boolean(user.password);
+    const requireUv = !requiresPassword;
+    let authMeta: RegistrationAuthMeta | undefined;
 
     if (purpose === 'mfa_setup') {
       if (hasExistingMfa) {
@@ -355,7 +508,6 @@ export class WebAuthnService {
       }
     } else {
       const reauth = options?.reauth;
-      const requiresPassword = Boolean(user.password);
       if (requiresPassword) {
         const passwordValid =
           !!reauth?.password && (await user.checkPassword(reauth.password));
@@ -371,45 +523,99 @@ export class WebAuthnService {
 
       if (hasExistingMfa) {
         if (reauth?.reauthChallengeToken && reauth?.reauthCredentialJson) {
-          await this.verifyStepUpAssertion(
+          const verifierCred = await this.verifyStepUpAssertion(
             userId,
             reauth.reauthChallengeToken,
             reauth.reauthCredentialJson,
             { existing, requiresPassword },
           );
-        } else if (totpEnabled && reauth?.code) {
-          const valid = await this.twoFactorService.verifySecondFactor(userId, {
-            code: reauth.code,
-          });
-          if (!valid) {
-            throw new ServiceError(
-              TWO_FACTOR_ERRORS.VERIFICATION_FAILED,
-              'The authentication code is not correct.',
-              null,
-              HttpStatus.BAD_REQUEST,
-            );
-          }
-        } else if (reauth?.recoveryCode) {
-          const valid = await this.twoFactorService.consumeRecoveryCode(
-            userId,
-            reauth.recoveryCode,
-          );
-          if (!valid) {
-            throw new ServiceError(
-              TWO_FACTOR_ERRORS.VERIFICATION_FAILED,
-              'The recovery code is not correct.',
-              null,
-              HttpStatus.BAD_REQUEST,
-            );
-          }
+          authMeta = { a: 'webauthn', cid: verifierCred.id };
         } else {
+          // On passwordless Google-only accounts without an existing passkey
+          // assertion (e.g. TOTP-only or lost-key recovery), require fresh
+          // primary Google reauthentication — check presence first, validate
+          // the second factor, and only consume the Google proof once the
+          // second factor succeeds so a mistyped code does not spend it.
+          if (!requiresPassword && !reauth?.googleReauthToken) {
+            throw new ServiceError(
+              TWO_FACTOR_ERRORS.WEBAUTHN_GOOGLE_REAUTH_REQUIRED,
+              'Confirm with Google sign-in before registering a passkey.',
+              null,
+              HttpStatus.BAD_REQUEST,
+            );
+          }
+
+          if (totpEnabled && reauth?.code) {
+            const valid = await this.twoFactorService.verifySecondFactor(
+              userId,
+              { code: reauth.code },
+            );
+            if (!valid) {
+              throw new ServiceError(
+                TWO_FACTOR_ERRORS.VERIFICATION_FAILED,
+                'The authentication code is not correct.',
+                null,
+                HttpStatus.BAD_REQUEST,
+              );
+            }
+            authMeta = { a: 'totp' };
+          } else if (reauth?.recoveryCode) {
+            // Validate without consuming yet; consume atomically in confirmRegistration.
+            const rcId = await this.twoFactorService.findMatchingRecoveryCodeId(
+              userId,
+              reauth.recoveryCode,
+            );
+            if (rcId === null) {
+              throw new ServiceError(
+                TWO_FACTOR_ERRORS.VERIFICATION_FAILED,
+                'The recovery code is not correct.',
+                null,
+                HttpStatus.BAD_REQUEST,
+              );
+            }
+            authMeta = { a: 'recovery', rcid: rcId };
+          } else {
+            throw new ServiceError(
+              TWO_FACTOR_ERRORS.VERIFICATION_FAILED,
+              'Confirm with your existing two-factor method before adding another key.',
+              null,
+              HttpStatus.BAD_REQUEST,
+            );
+          }
+
+          if (!requiresPassword) {
+            const googleOk = await this.consumeGoogleReauthProof(
+              userId,
+              reauth?.googleReauthToken,
+            );
+            if (!googleOk) {
+              throw new ServiceError(
+                TWO_FACTOR_ERRORS.WEBAUTHN_GOOGLE_REAUTH_REQUIRED,
+                'Confirm with Google sign-in before registering a passkey.',
+                null,
+                HttpStatus.BAD_REQUEST,
+              );
+            }
+          }
+        }
+      } else if (requiresPassword) {
+        authMeta = { a: 'password' };
+      } else {
+        // Passwordless account enrolling its first passkey requires fresh
+        // account-bound Google reauthentication.
+        const googleOk = await this.consumeGoogleReauthProof(
+          userId,
+          reauth?.googleReauthToken,
+        );
+        if (!googleOk) {
           throw new ServiceError(
-            TWO_FACTOR_ERRORS.VERIFICATION_FAILED,
-            'Confirm with your existing two-factor method before adding another key.',
+            TWO_FACTOR_ERRORS.WEBAUTHN_GOOGLE_REAUTH_REQUIRED,
+            'Confirm with Google sign-in before registering your first passkey.',
             null,
             HttpStatus.BAD_REQUEST,
           );
         }
+        authMeta = { a: 'google' };
       }
     }
 
@@ -432,7 +638,7 @@ export class WebAuthnService {
       })),
       authenticatorSelection: {
         residentKey: 'preferred',
-        userVerification: 'preferred',
+        userVerification: requireUv ? 'required' : 'preferred',
       },
     });
 
@@ -447,7 +653,7 @@ export class WebAuthnService {
       tokenKey: this.tokenKey(storedPurpose, challengeToken),
       userId,
       purpose: storedPurpose,
-      challenge: regOptions.challenge,
+      challenge: encodeChallenge(regOptions.challenge, authMeta),
     });
 
     return {
@@ -457,8 +663,10 @@ export class WebAuthnService {
   }
 
   /**
-   * Verifies and persists a new WebAuthn credential. If the user had no unused
-   * recovery codes yet, generates and returns them once.
+   * Verifies and persists a new WebAuthn credential. Atomically rechecks the
+   * authorizing MFA state, consumes any deferred recovery code, inserts the
+   * credential, and ensures shared recovery codes inside one per-user
+   * transaction.
    */
   public async confirmRegistration(
     userId: number,
@@ -525,15 +733,17 @@ export class WebAuthnService {
       );
     }
 
+    const decoded = decodeChallenge(challengeRow.challenge);
+    const requireUv = !(await this.userHasPassword(userId));
     const { rpID, expectedOrigin } = this.resolveRpConfig();
     let verification;
     try {
       verification = await verifyRegistrationResponse({
         response,
-        expectedChallenge: challengeRow.challenge,
+        expectedChallenge: decoded.challenge,
         expectedOrigin,
         expectedRPID: rpID,
-        requireUserVerification: false,
+        requireUserVerification: requireUv,
       });
     } catch (error) {
       this.logger.warn(
@@ -565,9 +775,9 @@ export class WebAuthnService {
         ? JSON.stringify(credential.transports)
         : null;
 
-    const inserted = await this.credentialModel.transaction(async (trx) => {
-      if (isInitialEnrollment) {
-        await this.systemUserModel
+    const { inserted, recoveryCodes } = await this.credentialModel.transaction(
+      async (trx) => {
+        const lockedUser = await this.systemUserModel
           .query(trx)
           .where('id', userId)
           .forUpdate()
@@ -580,33 +790,70 @@ export class WebAuthnService {
           userId,
           trx,
         );
-        if (currentCreds.length > 0 || totpNowEnabled) {
-          if (challengeRow.purpose === 'mfa_setup') {
-            throw new TwoFactorChallengeInvalidException();
+
+        if (isInitialEnrollment) {
+          if (
+            currentCreds.length > 0 ||
+            totpNowEnabled ||
+            (decoded.meta?.a === 'google' && Boolean(lockedUser?.password))
+          ) {
+            if (challengeRow.purpose === 'mfa_setup') {
+              throw new TwoFactorChallengeInvalidException();
+            }
+            throw new ServiceError(
+              TWO_FACTOR_ERRORS.WEBAUTHN_CHALLENGE_INVALID,
+              'The registration challenge has expired. Try again.',
+              null,
+              HttpStatus.BAD_REQUEST,
+            );
           }
-          throw new ServiceError(
-            TWO_FACTOR_ERRORS.WEBAUTHN_CHALLENGE_INVALID,
-            'The registration challenge has expired. Try again.',
-            null,
-            HttpStatus.BAD_REQUEST,
-          );
+        } else {
+          // Additional-key enrollment: confirm the authorizing factor is still active.
+          const meta = decoded.meta;
+          let stillAuthorized = false;
+          if (meta?.a === 'webauthn') {
+            stillAuthorized = currentCreds.some((c) => c.id === meta.cid);
+          } else if (meta?.a === 'totp') {
+            stillAuthorized = totpNowEnabled;
+          } else if (meta?.a === 'recovery') {
+            stillAuthorized =
+              (currentCreds.length > 0 || totpNowEnabled) &&
+              (await this.twoFactorService.consumeRecoveryCodeById(
+                userId,
+                meta.rcid,
+                trx,
+              ));
+          }
+
+          if (!stillAuthorized) {
+            throw new ServiceError(
+              TWO_FACTOR_ERRORS.WEBAUTHN_CHALLENGE_INVALID,
+              'The registration challenge is no longer valid. Try again.',
+              null,
+              HttpStatus.BAD_REQUEST,
+            );
+          }
         }
-      }
 
-      return this.credentialModel.query(trx).insertAndFetch({
-        userId,
-        name: cleanName.slice(0, 100),
-        credentialId: credential.id,
-        publicKey: Buffer.from(credential.publicKey).toString('base64url'),
-        counter: credential.counter,
-        transports,
-        deviceType: credentialDeviceType ?? null,
-        backedUp: Boolean(credentialBackedUp),
-      });
-    });
+        const saved = await this.credentialModel.query(trx).insertAndFetch({
+          userId,
+          name: cleanName.slice(0, 100),
+          credentialId: credential.id,
+          publicKey: Buffer.from(credential.publicKey).toString('base64url'),
+          counter: credential.counter,
+          transports,
+          deviceType: credentialDeviceType ?? null,
+          backedUp: Boolean(credentialBackedUp),
+        });
 
-    const recoveryCodes =
-      await this.twoFactorService.ensureRecoveryCodes(userId);
+        const codes = await this.twoFactorService.ensureRecoveryCodes(
+          userId,
+          trx,
+        );
+
+        return { inserted: saved, recoveryCodes: codes };
+      },
+    );
 
     return {
       credential: toView(inserted),
@@ -645,23 +892,13 @@ export class WebAuthnService {
   }
 
   /**
-   * Starts WebAuthn reauthentication for removing a credential (used by
-   * passwordless accounts such as Google-only users).
+   * Starts WebAuthn second-factor verification for removing a credential.
    */
   public async startCredentialDelete(
     userId: number,
     credentialRecordId: number,
   ): Promise<{ challengeToken: string; optionsJson: string }> {
     const user = await this.systemUserModel.query().findById(userId);
-    if (user?.password) {
-      throw new ServiceError(
-        TWO_FACTOR_ERRORS.VERIFICATION_FAILED,
-        'Confirm your password to remove this credential.',
-        null,
-        HttpStatus.BAD_REQUEST,
-      );
-    }
-
     const allCreds = await this.credentialModel.query().where('userId', userId);
     const target = allCreds.find((c) => c.id === credentialRecordId);
 
@@ -677,7 +914,7 @@ export class WebAuthnService {
     const { rpID } = this.resolveRpConfig();
     const authOptions = await generateAuthenticationOptions({
       rpID,
-      userVerification: 'required',
+      userVerification: user?.password ? 'preferred' : 'required',
       allowCredentials: allCreds.map((cred) => ({
         id: cred.credentialId,
         transports: parseTransports(cred.transports),
@@ -699,10 +936,12 @@ export class WebAuthnService {
   }
 
   /**
-   * Removes one registered credential after reauthentication: password for
-   * accounts with a password, or a UV-required WebAuthn assertion for
-   * passwordless (e.g. Google-only) accounts. Refuses removing the last MFA
-   * method when any active organization the user belongs to requires MFA.
+   * Removes one registered credential after verifying:
+   *  - current password (whenever the account has a password), AND
+   *  - an enrolled second factor (WebAuthn assertion via /:id/delete/start,
+   *    TOTP code when TOTP is enabled, or an unused recovery code).
+   * Refuses removing the last MFA method when any active organization the user
+   * belongs to requires MFA.
    */
   public async deleteCredential(
     userId: number,
@@ -711,6 +950,8 @@ export class WebAuthnService {
       password?: string;
       challengeToken?: string;
       credentialJson?: string;
+      code?: string;
+      recoveryCode?: string;
     },
   ): Promise<void> {
     const user = await this.systemUserModel.query().findById(userId);
@@ -723,7 +964,8 @@ export class WebAuthnService {
       );
     }
 
-    if (user.password) {
+    const requiresPassword = Boolean(user.password);
+    if (requiresPassword) {
       const passwordValid =
         !!auth.password && (await user.checkPassword(auth.password));
       if (!passwordValid) {
@@ -734,18 +976,13 @@ export class WebAuthnService {
           HttpStatus.BAD_REQUEST,
         );
       }
-    } else {
+    }
+
+    let matchedRecoveryCodeId: number | null = null;
+    if (auth.challengeToken && auth.credentialJson) {
       const allCreds = await this.credentialModel
         .query()
         .where('userId', userId);
-      if (!auth.challengeToken || !auth.credentialJson) {
-        throw new ServiceError(
-          TWO_FACTOR_ERRORS.VERIFICATION_FAILED,
-          'Verify with a security key or passkey to remove this credential.',
-          null,
-          HttpStatus.BAD_REQUEST,
-        );
-      }
       const challengeRow = await this.consumeChallenge(
         this.tokenKey('delete_cred', auth.challengeToken),
         'delete_cred',
@@ -777,7 +1014,7 @@ export class WebAuthnService {
         verifierCred,
         response,
         challengeRow.challenge,
-        true,
+        !requiresPassword,
       );
       if (!valid) {
         throw new ServiceError(
@@ -787,6 +1024,39 @@ export class WebAuthnService {
           HttpStatus.BAD_REQUEST,
         );
       }
+    } else if (auth.code && (await this.twoFactorService.isEnabled(userId))) {
+      const valid = await this.twoFactorService.verifySecondFactor(userId, {
+        code: auth.code,
+      });
+      if (!valid) {
+        throw new ServiceError(
+          TWO_FACTOR_ERRORS.VERIFICATION_FAILED,
+          'The authentication code is not correct.',
+          null,
+          HttpStatus.BAD_REQUEST,
+        );
+      }
+    } else if (auth.recoveryCode) {
+      const rcId = await this.twoFactorService.findMatchingRecoveryCodeId(
+        userId,
+        auth.recoveryCode,
+      );
+      if (rcId === null) {
+        throw new ServiceError(
+          TWO_FACTOR_ERRORS.VERIFICATION_FAILED,
+          'The recovery code is not correct.',
+          null,
+          HttpStatus.BAD_REQUEST,
+        );
+      }
+      matchedRecoveryCodeId = rcId;
+    } else {
+      throw new ServiceError(
+        TWO_FACTOR_ERRORS.VERIFICATION_FAILED,
+        'Confirm with an enrolled security key, authenticator code, or recovery code to remove this credential.',
+        null,
+        HttpStatus.BAD_REQUEST,
+      );
     }
 
     // Serialize MFA removals per user inside one transaction so concurrent
@@ -828,6 +1098,22 @@ export class WebAuthnService {
           throw new ServiceError(
             TWO_FACTOR_ERRORS.WEBAUTHN_LAST_METHOD_REQUIRED,
             'Your organization requires two-factor authentication. Add another method before removing your last key.',
+            null,
+            HttpStatus.BAD_REQUEST,
+          );
+        }
+      }
+
+      if (matchedRecoveryCodeId !== null) {
+        const consumed = await this.twoFactorService.consumeRecoveryCodeById(
+          userId,
+          matchedRecoveryCodeId,
+          trx,
+        );
+        if (!consumed) {
+          throw new ServiceError(
+            TWO_FACTOR_ERRORS.VERIFICATION_FAILED,
+            'The recovery code is not correct.',
             null,
             HttpStatus.BAD_REQUEST,
           );

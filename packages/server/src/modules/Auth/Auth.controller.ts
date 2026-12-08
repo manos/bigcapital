@@ -43,6 +43,10 @@ import {
 } from './dtos/MfaSignin.dto';
 import { LocalAuthGuard } from './guards/Local.guard';
 import { GoogleAuthGuard } from './guards/Google.guard';
+import {
+  GOOGLE_OAUTH_REAUTH_COOKIE,
+  readRawCookie,
+} from './strategies/GoogleOAuthState.store';
 import { AuthSigninService } from './commands/AuthSignin.service';
 import { buildUrlWithQuery } from './Auth.utils';
 import { SystemUser } from '../System/models/SystemUser';
@@ -401,6 +405,37 @@ export class AuthController {
       return;
     }
     const { user } = req;
+    const reauthProofToken: string | undefined = (req as any)
+      .googleReauthProofToken;
+    const reauthCookie = readRawCookie(req, GOOGLE_OAUTH_REAUTH_COOKIE);
+    if (reauthProofToken || reauthCookie) {
+      res.clearCookie?.(GOOGLE_OAUTH_REAUTH_COOKIE, {
+        path: '/api/auth/google',
+      });
+      const baseRedirect =
+        this.configService.get<string>('google.successRedirectUrl') ||
+        this.configService.get<string>('google.failureRedirectUrl') ||
+        '/';
+      const securityUrl = new URL(
+        '/preferences/security',
+        baseRedirect,
+      ).toString();
+      if (!reauthProofToken) {
+        res.redirect(
+          buildUrlWithQuery(securityUrl, {
+            webauthn_reauth_error: 'reauth_account_mismatch',
+          }),
+        );
+        return;
+      }
+      res.redirect(
+        buildUrlWithQuery(securityUrl, {
+          webauthn_reauth: reauthProofToken,
+        }),
+      );
+      return;
+    }
+
     const tenant = await this.authSignin.resolveSigninTenant(user);
     const failureRedirectUrl = this.configService.get<string>(
       'google.failureRedirectUrl',

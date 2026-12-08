@@ -1,7 +1,8 @@
 import React, { useEffect, useState } from 'react';
 import { Tab, Tabs } from '@blueprintjs/core';
 import styled from 'styled-components';
-import { HomepageContent } from './HomepageContent';
+import { HomepageContent } from './HomepageContent.js';
+import { HomepageProvider } from './HomepageProvider';
 import type { WithDashboardActionsProps } from '@/containers/Dashboard/withDashboardActions';
 import { DashboardInsider } from '@/components/Dashboard';
 import { withDashboardActions } from '@/containers/Dashboard/withDashboardActions';
@@ -34,7 +35,9 @@ function DashboardHomepage({
   if (extensionViews.length === 0) {
     return (
       <DashboardInsider name="homepage">
-        <HomepageContent />
+        <HomepageProvider>
+          <HomepageContent />
+        </HomepageProvider>
       </DashboardInsider>
     );
   }
@@ -51,12 +54,14 @@ function DashboardHomepage({
           {extensionViews.map((view) => (
             <Tab key={view.id} id={view.id} title={view.label} />
           ))}
-          <Tab id={QUICK_LINKS_TAB_ID} title="Quick Links" />
+          <Tab id={QUICK_LINKS_TAB_ID} title="Dashboard" />
         </Tabs>
       </HomepageTabsBar>
 
       {selectedTab === QUICK_LINKS_TAB_ID ? (
-        <HomepageContent />
+        <HomepageProvider>
+          <HomepageContent />
+        </HomepageProvider>
       ) : (
         extensionViews
           .filter((v) => v.id === selectedTab)

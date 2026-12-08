@@ -4,6 +4,8 @@ import { ServiceError } from '@/modules/Items/ServiceError';
 import { TwoFactorService } from './TwoFactor.service';
 import { WebAuthnController } from './WebAuthn.controller';
 import { WebAuthnService } from './WebAuthn.service';
+import { GoogleStrategy } from '../strategies/Google.strategy';
+import { GOOGLE_OAUTH_REAUTH_COOKIE } from '../strategies/GoogleOAuthState.store';
 import { RecoveryCodeMfaMethod } from './methods/RecoveryCodeMfaMethod';
 import { TwoFactorChallengeInvalidException } from './TwoFactor.exceptions';
 import { TWO_FACTOR_ERRORS } from './TwoFactor.constants';
@@ -32,6 +34,7 @@ describe('WebAuthnService', () => {
       lastName: 'Rivera',
       active: true,
       password: 'hashed-password',
+      googleId: 'google-sub-7',
       checkPassword: jest.fn().mockResolvedValue(true),
     };
 
@@ -240,6 +243,8 @@ describe('WebAuthnService', () => {
       clearRecoveryCodes: jest.fn().mockResolvedValue(undefined),
       rotateRecoveryCodes: jest.fn().mockResolvedValue(['new1-new2-new3-new4']),
       hasRecoveryCodes: jest.fn().mockResolvedValue(true),
+      findMatchingRecoveryCodeId: jest.fn().mockResolvedValue(42),
+      consumeRecoveryCodeById: jest.fn().mockResolvedValue(true),
       consumeRecoveryCode: jest.fn().mockResolvedValue(true),
     };
 
@@ -248,9 +253,10 @@ describe('WebAuthnService', () => {
       isRequiredForUser: jest.fn().mockResolvedValue(false),
     };
 
-    const configMap: Record<string, string> = {
+    const configMap: Record<string, any> = {
       'app.baseUrl': 'https://books.example.com',
       'twoFactor.issuer': 'Bigcapital',
+      'google.enabled': true,
       ...configValues,
     };
     const configService = {
@@ -354,7 +360,10 @@ describe('WebAuthnService', () => {
       expect(confirmed.credential.transports).toEqual(['usb', 'nfc']);
       expect(confirmed.recoveryCodes).toEqual(['aaaa-bbbb-cccc-dddd']);
       expect(credentials).toHaveLength(1);
-      expect(twoFactorService.ensureRecoveryCodes).toHaveBeenCalledWith(7);
+      expect(twoFactorService.ensureRecoveryCodes).toHaveBeenCalledWith(
+        7,
+        expect.anything(),
+      );
 
       // Single-use challenge cannot be replayed
       await expect(
@@ -467,7 +476,7 @@ describe('WebAuthnService', () => {
       );
     });
 
-    it('allows replacing a lost key via password + recovery code (and recovery code alone for passwordless accounts)', async () => {
+    it('allows replacing a lost key via password + recovery code without spending the code until confirmation succeeds', async () => {
       const { service, user, credentials, twoFactorService } = createFixture();
       credentials.push({
         id: 1,
@@ -481,6 +490,19 @@ describe('WebAuthnService', () => {
         challenge: 'reg-replacement-key',
         rp: { id: 'books.example.com', name: 'Bigcapital' },
       } as any);
+      mockedWebAuthn.verifyRegistrationResponse.mockResolvedValue({
+        verified: true,
+        registrationInfo: {
+          credential: {
+            id: 'cred-replacement',
+            publicKey: new Uint8Array([4, 5, 6]),
+            counter: 0,
+            transports: ['usb'],
+          },
+          credentialDeviceType: 'singleDevice',
+          credentialBackedUp: false,
+        },
+      } as any);
 
       const started = await service.startRegistration(7, {
         reauth: {
@@ -489,13 +511,33 @@ describe('WebAuthnService', () => {
         },
       });
       expect(started.challengeToken).toBeTruthy();
-      expect(twoFactorService.consumeRecoveryCode).toHaveBeenCalledWith(
+      expect(twoFactorService.findMatchingRecoveryCodeId).toHaveBeenCalledWith(
         7,
         'aaaa-bbbb-cccc-dddd',
       );
+      // Must NOT consume the recovery code during startRegistration (before browser prompt)
+      expect(twoFactorService.consumeRecoveryCode).not.toHaveBeenCalled();
+      expect(twoFactorService.consumeRecoveryCodeById).not.toHaveBeenCalled();
 
-      // Invalid recovery code is rejected
-      twoFactorService.consumeRecoveryCode.mockResolvedValueOnce(false);
+      // Confirm consumes the matched recovery code and ensures codes inside the same transaction
+      await service.confirmRegistration(
+        7,
+        started.challengeToken,
+        JSON.stringify({ id: 'cred-replacement' }),
+        'Replacement Key',
+      );
+      expect(twoFactorService.consumeRecoveryCodeById).toHaveBeenCalledWith(
+        7,
+        42,
+        expect.anything(),
+      );
+      expect(twoFactorService.ensureRecoveryCodes).toHaveBeenCalledWith(
+        7,
+        expect.anything(),
+      );
+
+      // Invalid recovery code is rejected at startRegistration
+      twoFactorService.findMatchingRecoveryCodeId.mockResolvedValueOnce(null);
       await expect(
         service.startRegistration(7, {
           reauth: {
@@ -507,12 +549,278 @@ describe('WebAuthnService', () => {
         errorType: TWO_FACTOR_ERRORS.VERIFICATION_FAILED,
       });
 
-      // Passwordless account can also step up with a recovery code alone
+      // Passwordless account replacing a lost key requires fresh Google reauth + recovery code
       user.password = '' as any;
+      await expect(
+        service.startRegistration(7, {
+          reauth: { recoveryCode: 'eeee-ffff-gggg-hhhh' },
+        }),
+      ).rejects.toMatchObject({
+        errorType: TWO_FACTOR_ERRORS.WEBAUTHN_GOOGLE_REAUTH_REQUIRED,
+      });
+
+      const { redirectUrl: rcRedir } = await service.startGoogleReauth(7);
+      const rcPending = new URL(
+        rcRedir,
+        'https://books.example.com',
+      ).searchParams.get('reauth')!;
+      const rcVerified = await service.verifyGoogleReauthProfile(rcPending, {
+        id: user.googleId,
+      });
+      expect(rcVerified?.proofToken).toBeTruthy();
+
       const startedPwless = await service.startRegistration(7, {
-        reauth: { recoveryCode: 'eeee-ffff-gggg-hhhh' },
+        reauth: {
+          googleReauthToken: rcVerified!.proofToken,
+          recoveryCode: 'eeee-ffff-gggg-hhhh',
+        },
       });
       expect(startedPwless.challengeToken).toBeTruthy();
+    });
+
+    it('requires fresh Google reauth on passwordless accounts even when TOTP is already enabled', async () => {
+      const { service, user, twoFactorService } = createFixture();
+      user.password = '' as any;
+      twoFactorService.isEnabled.mockResolvedValue(true);
+
+      // TOTP code alone is rejected without primary Google reauth
+      await expect(
+        service.startRegistration(7, { reauth: { code: '123456' } }),
+      ).rejects.toMatchObject({
+        errorType: TWO_FACTOR_ERRORS.WEBAUTHN_GOOGLE_REAUTH_REQUIRED,
+      });
+
+      const { redirectUrl } = await service.startGoogleReauth(7);
+      const pendingToken = new URL(
+        redirectUrl,
+        'https://books.example.com',
+      ).searchParams.get('reauth')!;
+      const verified = await service.verifyGoogleReauthProfile(pendingToken, {
+        id: user.googleId,
+      });
+      mockedWebAuthn.generateRegistrationOptions.mockResolvedValue({
+        challenge: 'reg-google-plus-totp',
+        rp: { id: 'books.example.com', name: 'Bigcapital' },
+      } as any);
+
+      // A mistyped TOTP code must NOT consume the Google proof so retry succeeds
+      twoFactorService.verifySecondFactor.mockResolvedValueOnce(false);
+      await expect(
+        service.startRegistration(7, {
+          reauth: {
+            googleReauthToken: verified!.proofToken,
+            code: '000000',
+          },
+        }),
+      ).rejects.toMatchObject({
+        errorType: TWO_FACTOR_ERRORS.VERIFICATION_FAILED,
+      });
+
+      const started = await service.startRegistration(7, {
+        reauth: {
+          googleReauthToken: verified!.proofToken,
+          code: '123456',
+        },
+      });
+      expect(started.challengeToken).toBeTruthy();
+
+      // Reusing an expired/spent Google proof returns WEBAUTHN_GOOGLE_REAUTH_REQUIRED
+      await expect(
+        service.startRegistration(7, {
+          reauth: {
+            googleReauthToken: verified!.proofToken,
+            code: '123456',
+          },
+        }),
+      ).rejects.toMatchObject({
+        errorType: TWO_FACTOR_ERRORS.WEBAUTHN_GOOGLE_REAUTH_REQUIRED,
+      });
+    });
+
+    it('requires fresh account-bound Google reauth and UV-required enrollment for first passkey on Google-only accounts', async () => {
+      const { service, user } = createFixture();
+      user.password = '' as any;
+
+      // Without fresh Google reauth -> rejected with WEBAUTHN_GOOGLE_REAUTH_REQUIRED
+      await expect(service.startRegistration(7)).rejects.toMatchObject({
+        errorType: TWO_FACTOR_ERRORS.WEBAUTHN_GOOGLE_REAUTH_REQUIRED,
+      });
+
+      const { redirectUrl } = await service.startGoogleReauth(7);
+      const pendingToken = new URL(
+        redirectUrl,
+        'https://books.example.com',
+      ).searchParams.get('reauth')!;
+      expect(pendingToken).toBeTruthy();
+
+      // Wrong / unregistered Google profile is rejected BEFORE normal signup runs
+      const authGoogleSignin = {
+        validateGoogleProfile: jest.fn(),
+      };
+      const strategy = new GoogleStrategy(
+        { get: jest.fn().mockReturnValue('http://localhost/cb') } as any,
+        {} as any,
+        authGoogleSignin as any,
+        service,
+      );
+      await expect(
+        strategy.validate(
+          {
+            headers: {
+              cookie: `${GOOGLE_OAUTH_REAUTH_COOKIE}=${encodeURIComponent(pendingToken)}`,
+            },
+          },
+          'at',
+          'rt',
+          { id: 'unregistered-google-sub' } as any,
+        ),
+      ).rejects.toThrow('Google account mismatch.');
+      expect(authGoogleSignin.validateGoogleProfile).not.toHaveBeenCalled();
+
+      // Start fresh for the real account
+      const { redirectUrl: redirectUrl2 } = await service.startGoogleReauth(7);
+      const pendingToken2 = new URL(
+        redirectUrl2,
+        'https://books.example.com',
+      ).searchParams.get('reauth')!;
+      const reauthReq: any = {
+        headers: {
+          cookie: `${GOOGLE_OAUTH_REAUTH_COOKIE}=${encodeURIComponent(pendingToken2)}`,
+        },
+      };
+      const authedUser = await strategy.validate(reauthReq, 'at', 'rt', {
+        id: user.googleId,
+      } as any);
+      expect(authedUser).toBe(user);
+      expect(authGoogleSignin.validateGoogleProfile).not.toHaveBeenCalled();
+      const proofToken: string = reauthReq.googleReauthProofToken;
+      expect(proofToken).toBeTruthy();
+
+      mockedWebAuthn.generateRegistrationOptions.mockResolvedValue({
+        challenge: 'reg-google-first',
+        rp: { id: 'books.example.com', name: 'Bigcapital' },
+      } as any);
+      mockedWebAuthn.verifyRegistrationResponse.mockResolvedValue({
+        verified: true,
+        registrationInfo: {
+          credential: {
+            id: 'cred-google-uv',
+            publicKey: new Uint8Array([7, 8, 9]),
+            counter: 0,
+            transports: ['internal'],
+          },
+          credentialDeviceType: 'multiDevice',
+          credentialBackedUp: true,
+        },
+      } as any);
+
+      const started = await service.startRegistration(7, {
+        reauth: { googleReauthToken: proofToken! },
+      });
+      expect(mockedWebAuthn.generateRegistrationOptions).toHaveBeenCalledWith(
+        expect.objectContaining({
+          authenticatorSelection: expect.objectContaining({
+            userVerification: 'required',
+          }),
+        }),
+      );
+
+      await service.confirmRegistration(
+        7,
+        started.challengeToken,
+        JSON.stringify({ id: 'cred-google-uv' }),
+        'Touch ID',
+      );
+      expect(mockedWebAuthn.verifyRegistrationResponse).toHaveBeenCalledWith(
+        expect.objectContaining({
+          expectedChallenge: 'reg-google-first',
+          requireUserVerification: true,
+        }),
+      );
+    });
+
+    it('rejects additional-key confirmation if its authorizing WebAuthn key or TOTP was revoked beforehand', async () => {
+      const { service, credentials, twoFactorService } = createFixture();
+      credentials.push({
+        id: 1,
+        userId: 7,
+        name: 'Authorizing Key',
+        credentialId: 'cred-auth-1',
+        publicKey: Buffer.from([1, 2, 3]).toString('base64url'),
+        counter: 1,
+      });
+      mockedWebAuthn.generateAuthenticationOptions.mockResolvedValue({
+        challenge: 'reauth-chal-revoke',
+        rpId: 'books.example.com',
+      } as any);
+      mockedWebAuthn.verifyAuthenticationResponse.mockResolvedValue({
+        verified: true,
+        authenticationInfo: {
+          newCounter: 2,
+          credentialDeviceType: 'singleDevice',
+          credentialBackedUp: false,
+          userVerified: true,
+        },
+      } as any);
+      mockedWebAuthn.generateRegistrationOptions.mockResolvedValue({
+        challenge: 'reg-add-revoke',
+        rp: { id: 'books.example.com', name: 'Bigcapital' },
+      } as any);
+      mockedWebAuthn.verifyRegistrationResponse.mockResolvedValue({
+        verified: true,
+        registrationInfo: {
+          credential: {
+            id: 'cred-new-after-revoke',
+            publicKey: new Uint8Array([9, 9, 9]),
+            counter: 0,
+          },
+          credentialDeviceType: 'singleDevice',
+          credentialBackedUp: false,
+        },
+      } as any);
+
+      const reauth = await service.startRegisterReauth(7);
+      const started = await service.startRegistration(7, {
+        reauth: {
+          password: 'valid-pass',
+          reauthChallengeToken: reauth.challengeToken,
+          reauthCredentialJson: JSON.stringify({ id: 'cred-auth-1' }),
+        },
+      });
+
+      // Authorizing key is revoked before confirmation
+      credentials.length = 0;
+
+      await expect(
+        service.confirmRegistration(
+          7,
+          started.challengeToken,
+          JSON.stringify({ id: 'cred-new-after-revoke' }),
+          'Sneaky Key',
+        ),
+      ).rejects.toMatchObject({
+        errorType: TWO_FACTOR_ERRORS.WEBAUTHN_CHALLENGE_INVALID,
+      });
+      expect(credentials).toHaveLength(0);
+
+      // Same for TOTP-authorized challenge when TOTP is disabled beforehand
+      twoFactorService.isEnabled.mockResolvedValue(true);
+      const startedTotp = await service.startRegistration(7, {
+        reauth: { password: 'valid-pass', code: '123456' },
+      });
+      twoFactorService.isEnabled.mockResolvedValue(false);
+
+      await expect(
+        service.confirmRegistration(
+          7,
+          startedTotp.challengeToken,
+          JSON.stringify({ id: 'cred-new-after-totp-revoke' }),
+          'Sneaky Key 2',
+        ),
+      ).rejects.toMatchObject({
+        errorType: TWO_FACTOR_ERRORS.WEBAUTHN_CHALLENGE_INVALID,
+      });
+      expect(credentials).toHaveLength(0);
     });
 
     it('rejects a pre-MFA Settings registration challenge if MFA was enabled before confirmation', async () => {
@@ -952,7 +1260,10 @@ describe('WebAuthnService', () => {
       });
 
       await expect(
-        service.deleteCredential(7, 1, { password: 'valid-pass' }),
+        service.deleteCredential(7, 1, {
+          password: 'valid-pass',
+          recoveryCode: 'aaaa-bbbb-cccc-dddd',
+        }),
       ).rejects.toMatchObject({
         errorType: TWO_FACTOR_ERRORS.WEBAUTHN_LAST_METHOD_REQUIRED,
       });
@@ -960,6 +1271,25 @@ describe('WebAuthnService', () => {
         7,
         undefined,
       );
+      expect(credentials).toHaveLength(1);
+    });
+
+    it('rejects password-only removal without a second factor on password-backed accounts', async () => {
+      const { service, credentials } = createFixture();
+      credentials.push({
+        id: 1,
+        userId: 7,
+        name: 'Only Key',
+        credentialId: 'cred-only',
+        publicKey: 'abc',
+        counter: 0,
+      });
+
+      await expect(
+        service.deleteCredential(7, 1, { password: 'valid-pass' }),
+      ).rejects.toMatchObject({
+        errorType: TWO_FACTOR_ERRORS.VERIFICATION_FAILED,
+      });
       expect(credentials).toHaveLength(1);
     });
 
@@ -976,7 +1306,10 @@ describe('WebAuthnService', () => {
       });
 
       await expect(
-        service.deleteCredential(7, 1, { password: 'wrong-pass' }),
+        service.deleteCredential(7, 1, {
+          password: 'wrong-pass',
+          recoveryCode: 'aaaa-bbbb-cccc-dddd',
+        }),
       ).rejects.toMatchObject({
         errorType: TWO_FACTOR_ERRORS.VERIFICATION_FAILED,
       });
@@ -993,9 +1326,17 @@ describe('WebAuthnService', () => {
         counter: 0,
       });
 
-      await service.deleteCredential(7, 1, { password: 'valid-pass' });
+      await service.deleteCredential(7, 1, {
+        password: 'valid-pass',
+        recoveryCode: 'aaaa-bbbb-cccc-dddd',
+      });
 
       expect(credentials).toHaveLength(0);
+      expect(twoFactorService.consumeRecoveryCodeById).toHaveBeenCalledWith(
+        7,
+        42,
+        expect.anything(),
+      );
       expect(twoFactorService.clearRecoveryCodes).toHaveBeenCalledWith(
         7,
         expect.anything(),
@@ -1014,7 +1355,10 @@ describe('WebAuthnService', () => {
         counter: 0,
       });
 
-      await service.deleteCredential(7, 1, { password: 'valid-pass' });
+      await service.deleteCredential(7, 1, {
+        password: 'valid-pass',
+        code: '123456',
+      });
 
       expect(credentials).toHaveLength(0);
       expect(twoFactorService.clearRecoveryCodes).not.toHaveBeenCalled();
@@ -1068,20 +1412,37 @@ describe('WebAuthnService', () => {
       );
     });
 
-    it('rejects startCredentialDelete for accounts that have a local password', async () => {
+    it('allows password-backed accounts to use startCredentialDelete + WebAuthn assertion alongside password', async () => {
       const { service, credentials } = createFixture();
       credentials.push({
         id: 1,
         userId: 7,
         name: 'Key',
         credentialId: 'cred-pw',
-        publicKey: 'abc',
+        publicKey: Buffer.from([1, 2, 3]).toString('base64url'),
         counter: 0,
       });
+      mockedWebAuthn.generateAuthenticationOptions.mockResolvedValue({
+        challenge: 'del-chal-pw',
+        rpId: 'books.example.com',
+      } as any);
+      mockedWebAuthn.verifyAuthenticationResponse.mockResolvedValue({
+        verified: true,
+        authenticationInfo: {
+          newCounter: 1,
+          credentialDeviceType: 'singleDevice',
+          credentialBackedUp: false,
+          userVerified: false,
+        },
+      } as any);
 
-      await expect(service.startCredentialDelete(7, 1)).rejects.toMatchObject({
-        errorType: TWO_FACTOR_ERRORS.VERIFICATION_FAILED,
+      const started = await service.startCredentialDelete(7, 1);
+      await service.deleteCredential(7, 1, {
+        password: 'valid-pass',
+        challengeToken: started.challengeToken,
+        credentialJson: JSON.stringify({ id: 'cred-pw' }),
       });
+      expect(credentials).toHaveLength(0);
     });
 
     it('serializes concurrent removals of two keys so an MFA-required user cannot remove both', async () => {
@@ -1113,8 +1474,14 @@ describe('WebAuthnService', () => {
       );
 
       const results = await Promise.allSettled([
-        service.deleteCredential(7, 1, { password: 'valid-pass' }),
-        service.deleteCredential(7, 2, { password: 'valid-pass' }),
+        service.deleteCredential(7, 1, {
+          password: 'valid-pass',
+          recoveryCode: 'aaaa-bbbb-cccc-dddd',
+        }),
+        service.deleteCredential(7, 2, {
+          password: 'valid-pass',
+          recoveryCode: 'eeee-ffff-gggg-hhhh',
+        }),
       ]);
 
       expect(results.filter((r) => r.status === 'fulfilled')).toHaveLength(1);
@@ -1151,8 +1518,14 @@ describe('WebAuthnService', () => {
       );
 
       await Promise.all([
-        service.deleteCredential(7, 1, { password: 'valid-pass' }),
-        service.deleteCredential(7, 2, { password: 'valid-pass' }),
+        service.deleteCredential(7, 1, {
+          password: 'valid-pass',
+          recoveryCode: 'aaaa-bbbb-cccc-dddd',
+        }),
+        service.deleteCredential(7, 2, {
+          password: 'valid-pass',
+          recoveryCode: 'eeee-ffff-gggg-hhhh',
+        }),
       ]);
 
       expect(credentials).toHaveLength(0);
@@ -1365,10 +1738,75 @@ describe('WebAuthnService', () => {
       expect(totpDelete).toHaveBeenCalledTimes(1);
       expect(recoveryDelete).not.toHaveBeenCalled();
     });
+
+    it('blocks disabling TOTP when no WebAuthn keys remain and an active organization requires MFA', async () => {
+      const totpDelete = jest.fn().mockResolvedValue(1);
+      const recoveryDelete = jest.fn().mockResolvedValue(1);
+      const userTwoFactorModel: any = {
+        transaction: jest.fn((fn: any) => fn({})),
+        query: jest.fn(() => ({
+          findById: jest.fn().mockResolvedValue({ userId: 7, isEnabled: true }),
+          where: () => ({ delete: totpDelete }),
+        })),
+      };
+      const recoveryCodeModel: any = {
+        query: jest.fn(() => ({ where: () => ({ delete: recoveryDelete }) })),
+      };
+      const webAuthnModel: any = {
+        query: jest.fn(() => ({
+          where: () => ({
+            select: () => ({ first: jest.fn().mockResolvedValue(undefined) }),
+          }),
+        })),
+      };
+      const systemUserModel: any = {
+        query: () => ({
+          findById: jest.fn().mockResolvedValue({
+            id: 7,
+            tenantId: 3,
+            checkPassword: jest.fn().mockResolvedValue(true),
+          }),
+          where: () => ({
+            forUpdate: () => ({
+              first: jest.fn().mockResolvedValue({ id: 7, tenantId: 3 }),
+            }),
+          }),
+        }),
+      };
+      const policyService: any = {
+        isRequiredForUser: jest.fn().mockResolvedValue(true),
+      };
+
+      const tfService = new TwoFactorService(
+        userTwoFactorModel,
+        recoveryCodeModel,
+        systemUserModel,
+        {} as any,
+        {} as any,
+        webAuthnModel,
+        policyService,
+      );
+      jest.spyOn(tfService, 'isEnabled').mockResolvedValue(true);
+      jest.spyOn(tfService, 'verifySecondFactor').mockResolvedValue(true);
+
+      await expect(
+        tfService.disable(7, 'valid-pass', { code: '123456' }),
+      ).rejects.toMatchObject({
+        errorType: TWO_FACTOR_ERRORS.WEBAUTHN_LAST_METHOD_REQUIRED,
+      });
+      expect(policyService.isRequiredForUser).toHaveBeenCalledWith(7, 3);
+      expect(totpDelete).not.toHaveBeenCalled();
+      expect(recoveryDelete).not.toHaveBeenCalled();
+    });
   });
 
   describe('TwoFactorService.confirmSetup with WebAuthn', () => {
-    const createTotpSetupFixture = () => {
+    const createTotpSetupFixture = (opts?: {
+      hasWebAuthn?: boolean;
+      hasPassword?: boolean;
+    }) => {
+      const hasWebAuthn = opts?.hasWebAuthn ?? true;
+      const hasPassword = opts?.hasPassword ?? true;
       const secret = generateTotpSecret();
       const validCode = generateTotpCode(secret);
       const patchFn = jest.fn().mockReturnValue({
@@ -1401,15 +1839,24 @@ describe('WebAuthnService', () => {
       const webAuthnModel: any = {
         query: jest.fn(() => ({
           where: () => ({
-            select: () => ({ first: jest.fn().mockResolvedValue({ id: 1 }) }),
+            select: () => ({
+              first: jest
+                .fn()
+                .mockResolvedValue(hasWebAuthn ? { id: 1 } : undefined),
+            }),
           }),
         })),
       };
+      const userRow = {
+        id: 7,
+        password: hasPassword ? 'hashed-pw' : '',
+      };
       const systemUserModel: any = {
         query: () => ({
+          findById: jest.fn().mockResolvedValue(userRow),
           where: () => ({
             forUpdate: () => ({
-              first: jest.fn().mockResolvedValue({ id: 7 }),
+              first: jest.fn().mockResolvedValue(userRow),
             }),
           }),
         }),
@@ -1462,6 +1909,29 @@ describe('WebAuthnService', () => {
         errorType: TWO_FACTOR_ERRORS.CODE_INVALID,
       });
       expect(verifyExistingFactor).not.toHaveBeenCalled();
+      expect(patchFn).not.toHaveBeenCalled();
+    });
+
+    it('invokes verifyPasswordlessPrimary before bootstrapping TOTP on a passwordless account without WebAuthn', async () => {
+      const { tfService, validCode, patchFn } = createTotpSetupFixture({
+        hasWebAuthn: false,
+        hasPassword: false,
+      });
+      const verifyPasswordlessPrimary = jest
+        .fn()
+        .mockRejectedValue(
+          new ServiceError(
+            TWO_FACTOR_ERRORS.VERIFICATION_FAILED,
+            'Confirm with Google sign-in before enabling an authenticator app.',
+          ),
+        );
+
+      await expect(
+        tfService.confirmSetup(7, validCode, { verifyPasswordlessPrimary }),
+      ).rejects.toMatchObject({
+        errorType: TWO_FACTOR_ERRORS.VERIFICATION_FAILED,
+      });
+      expect(verifyPasswordlessPrimary).toHaveBeenCalledTimes(1);
       expect(patchFn).not.toHaveBeenCalled();
     });
   });
