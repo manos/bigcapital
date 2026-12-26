@@ -9,12 +9,13 @@ import { BrowserRouter } from 'react-router-dom';
 import { PersistGate } from 'redux-persist/integration/react';
 import '@/services/yup';
 import App from '@/components/App';
+import { SplashScreen } from '@/components/Dashboard/SplashScreen';
 import * as serviceWorker from '@/serviceWorker';
 import { store, persistor } from '@/store/create-store';
 
 ReactDOM.render(
   <Provider store={store}>
-    <PersistGate loading={null} persistor={persistor}>
+    <PersistGate loading={<SplashScreen />} persistor={persistor}>
       <BrowserRouter>
         <OverlaysProvider>
           <App />
