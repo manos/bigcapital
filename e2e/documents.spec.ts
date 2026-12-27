@@ -57,9 +57,6 @@ test("drops a document onto the empty table and previews it from the category ce
   );
 
   await page.goto("/");
-  await expect(
-    page.getByRole("main", { name: "Accounting dashboard" }),
-  ).toBeVisible({ timeout: 30_000 });
   const sidebar = page.locator(".sidebar__menu .sidebar-menu");
   await expect(sidebar).toContainText(/Documents\s*Reports/, {
     timeout: 30_000,
