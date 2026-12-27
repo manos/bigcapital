@@ -18,6 +18,8 @@ import {
   UseQueryOptions,
 } from '@tanstack/react-query';
 import { useApiFetcher } from '../../useRequest';
+import { accountsKeys } from '../accounts/query-keys';
+import { cashflowAccountsKeys } from '../cashflow-accounts/query-keys';
 import { billsKeys } from './query-keys';
 import type {
   Bill,
@@ -33,6 +35,14 @@ const commonInvalidateQueries = (
   queryClient: ReturnType<typeof useQueryClient>,
 ) => {
   queryClient.invalidateQueries({ queryKey: billsKeys.all() });
+  queryClient.invalidateQueries({ queryKey: accountsKeys.all() });
+  queryClient.invalidateQueries({ queryKey: cashflowAccountsKeys.all() });
+  queryClient.invalidateQueries({
+    queryKey: cashflowAccountsKeys.transactions().slice(0, 1),
+  });
+  queryClient.invalidateQueries({
+    queryKey: cashflowAccountsKeys.transactionsInfinity().slice(0, 1),
+  });
 };
 
 export function useCreateBill(

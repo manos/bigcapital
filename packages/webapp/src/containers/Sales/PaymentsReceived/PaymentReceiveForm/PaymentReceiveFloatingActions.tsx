@@ -10,7 +10,7 @@ import {
 } from '@blueprintjs/core';
 import { useFormikContext } from 'formik';
 import React from 'react';
-import { useHistory } from 'react-router-dom';
+import { useHistory, useLocation } from 'react-router-dom';
 import { usePaymentReceiveFormContext } from './PaymentReceiveFormProvider';
 import { usePaymentReceivedFormBrandingTemplatesOptions } from './utils';
 import { FSelect, Group, Icon, FormattedMessage as T } from '@/components';
@@ -22,6 +22,7 @@ import {
 } from '@/containers/BrandingTemplates/BrandingTemplatesSelectFields';
 import { useDrawerActions } from '@/hooks/state';
 import { MoreIcon } from '@/icons/More';
+import { navigateBackOrTo, type ReturnToLocationState } from '@/utils';
 
 type BrandingSelectInputRenderArgs = {
   activeItem?: { value: string | number; label: string };
@@ -39,6 +40,7 @@ export function PaymentReceiveFormFloatingActions() {
   const { isSubmitting, submitForm, resetForm } = useFormikContext();
 
   const history = useHistory();
+  const location = useLocation<ReturnToLocationState | undefined>();
 
   const { openDrawer } = useDrawerActions();
 
@@ -49,7 +51,7 @@ export function PaymentReceiveFormFloatingActions() {
     resetForm();
   };
   const handleCancelBtnClick = () => {
-    history.goBack();
+    navigateBackOrTo(history, location);
   };
   const handleSubmitAndNewClick = () => {
     setSubmitPayload({ redirect: false, resetForm: true });

@@ -2,6 +2,15 @@ import { Model } from 'objection';
 import { TenantBaseModel } from '@/modules/System/models/TenantBaseModel';
 
 export class BankTransactionLine extends TenantBaseModel {
+  cashflowTransactionId: number;
+  cashflowAccountId: number;
+  creditAccountId: number;
+  amount: number;
+  description?: string | null;
+  index: number;
+  cashflowAccount?: any;
+  creditAccount?: any;
+
   /**
    * Table name.
    */

@@ -73,6 +73,33 @@ export class CommandBankTransactionValidator {
     }
   }
 
+  /** Validates split entries count, positive line amounts, and cent-exact sum match. */
+  public validateSplitEntries = (
+    entries: Array<{
+      creditAccountId: number;
+      amount: number;
+      description?: string;
+    }>,
+    transactionAmount: number,
+  ): void => {
+    if (!Array.isArray(entries) || entries.length < 2) {
+      throw new ServiceError(ERRORS.SPLIT_ENTRIES_MIN_TWO);
+    }
+    for (const entry of entries) {
+      if (
+        typeof entry.amount !== 'number' ||
+        Number.isNaN(entry.amount) ||
+        entry.amount <= 0
+      ) {
+        throw new ServiceError(ERRORS.SPLIT_ENTRY_AMOUNT_INVALID);
+      }
+    }
+    const sum = entries.reduce((acc, entry) => acc + entry.amount, 0);
+    if (Math.round(sum * 100) !== Math.round(transactionAmount * 100)) {
+      throw new ServiceError(ERRORS.SPLIT_ENTRIES_SUM_MISMATCH);
+    }
+  };
+
   /** Checks that the cashflow direction matches the net amount of the feed rows. */
   public validateUncategorizeTransactionType(
     uncategorizeTransactions: Array<UncategorizedBankTransaction>,

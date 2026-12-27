@@ -36,10 +36,10 @@ export class CreateBankTransactionService {
     private accountModel: TenantModelProxy<typeof Account>,
   ) {}
 
-  /** Validates the requested cashflow type and its credit account. */
+  /** Validates the requested cashflow type and its credit account(s). */
   public authorize = async (
     newCashflowTransactionDTO: CreateBankTransactionDto,
-    creditAccount: Account,
+    creditAccounts: Account | Account[],
   ) => {
     const transactionType = transformCashflowTransactionType(
       newCashflowTransactionDTO.transactionType,
@@ -47,11 +47,16 @@ export class CreateBankTransactionService {
     // Validates the cashflow transaction type.
     this.validator.validateCashflowTransactionType(transactionType);
 
-    // Retrieve accounts of the cashflow lines object.
-    this.validator.validateCreditAccountWithCashflowType(
-      creditAccount,
-      transactionType as CASHFLOW_TRANSACTION_TYPE,
-    );
+    const accountsList = Array.isArray(creditAccounts)
+      ? creditAccounts
+      : [creditAccounts];
+
+    for (const creditAccount of accountsList) {
+      this.validator.validateCreditAccountWithCashflowType(
+        creditAccount,
+        transactionType as CASHFLOW_TRANSACTION_TYPE,
+      );
+    }
   };
 
   /** Builds the cashflow record using the account currency and numbering settings. */
@@ -62,6 +67,9 @@ export class CreateBankTransactionService {
     trx?: Knex.Transaction,
   ): Promise<BankTransaction> => {
     const amount = newCashflowTransactionDTO.amount;
+    const hasSplitEntries =
+      Array.isArray(newCashflowTransactionDTO.entries) &&
+      newCashflowTransactionDTO.entries.length > 0;
 
     const fromDTO = pick(newCashflowTransactionDTO, [
       'date',
@@ -82,6 +90,9 @@ export class CreateBankTransactionService {
     const initialDTO = {
       amount,
       ...formatDateFields(fromDTO, ['date']),
+      creditAccountId: hasSplitEntries
+        ? newCashflowTransactionDTO.entries[0].creditAccountId
+        : fromDTO.creditAccountId,
       transactionNumber,
       currencyCode: cashflowAccount.currencyCode,
       exchangeRate: fromDTO?.exchangeRate || 1,
@@ -89,6 +100,17 @@ export class CreateBankTransactionService {
         fromDTO.transactionType,
       ),
       userId,
+      ...(hasSplitEntries
+        ? {
+            entries: newCashflowTransactionDTO.entries.map((entry, idx) => ({
+              cashflowAccountId: newCashflowTransactionDTO.cashflowAccountId,
+              creditAccountId: entry.creditAccountId,
+              amount: entry.amount,
+              description: entry.description ?? null,
+              index: idx + 1,
+            })),
+          }
+        : {}),
       ...(newCashflowTransactionDTO.publish
         ? {
             publishedAt: new Date(),
@@ -112,14 +134,37 @@ export class CreateBankTransactionService {
       .findById(newTransactionDTO.cashflowAccountId)
       .throwIfNotFound();
 
-    // Retrieves the credit account or throw not found error.
-    const creditAccount = await this.accountModel()
-      .query(trx)
-      .findById(newTransactionDTO.creditAccountId)
-      .throwIfNotFound();
+    const isSplitProvided = newTransactionDTO.entries !== undefined;
 
-    // Authorize before creating cashflow transaction.
-    await this.authorize(newTransactionDTO, creditAccount);
+    if (isSplitProvided) {
+      this.validator.validateSplitEntries(
+        newTransactionDTO.entries,
+        newTransactionDTO.amount,
+      );
+      const uniqueAccountIds = Array.from(
+        new Set(
+          newTransactionDTO.entries.map((entry) => entry.creditAccountId),
+        ),
+      );
+      const creditAccounts: Account[] = [];
+      for (const accountId of uniqueAccountIds) {
+        const account = await this.accountModel()
+          .query(trx)
+          .findById(accountId)
+          .throwIfNotFound();
+        creditAccounts.push(account);
+      }
+      await this.authorize(newTransactionDTO, creditAccounts);
+    } else {
+      // Retrieves the credit account or throw not found error.
+      const creditAccount = await this.accountModel()
+        .query(trx)
+        .findById(newTransactionDTO.creditAccountId)
+        .throwIfNotFound();
+
+      // Authorize before creating cashflow transaction.
+      await this.authorize(newTransactionDTO, creditAccount);
+    }
 
     // Transformes owner contribution DTO to cashflow transaction.
     const cashflowTransactionObj = await this.transformCashflowTransactionDTO(

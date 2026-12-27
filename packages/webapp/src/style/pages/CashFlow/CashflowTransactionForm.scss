@@ -1,6 +1,8 @@
 @import '@/style/_common';
 .dialog--money-in,
 .dialog--money-out {
+  width: 620px;
+  max-width: 95vw;
 
   .trasnaction-type-fileds {
     margin-bottom: 18px;

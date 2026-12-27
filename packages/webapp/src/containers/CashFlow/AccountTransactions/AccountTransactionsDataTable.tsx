@@ -1,6 +1,7 @@
 import { Intent } from '@blueprintjs/core';
 import * as FF from 'fp-ts/function';
 import intl from 'react-intl-universal';
+import { useHistory, useLocation } from 'react-router-dom';
 import {
   showBankTransactionError,
   useUnmatchBankTransaction,
@@ -11,17 +12,24 @@ import { useAccountTransactionsAllContext } from './AccountTransactionsAllBoot';
 import { useAccountTransactionsColumns, ActionsMenu } from './components';
 import { BankFeedTable } from './components/BankFeedTable';
 import { useAccountTransactionSelection } from './useAccountTransactionSelection';
-import { handleCashFlowTransactionType } from './utils';
+import {
+  getRegisterTransactionActions,
+  handleCashFlowTransactionType,
+} from './utils';
 import type { AccountTransactionRow } from './components';
 import type { WithBankingProps } from '../withBanking';
 import type { WithBankingActionsProps } from '../withBankingActions';
+import type { WithAlertActionsProps } from '@/containers/Alert/withAlertActions';
 import type { WithDrawerActionsProps } from '@/containers/Drawer/withDrawerActions';
 import { AppToaster, FormattedMessage as T } from '@/components';
+import { withAlertActions } from '@/containers/Alert/withAlertActions';
 import { withDrawerActions } from '@/containers/Drawer/withDrawerActions';
 import { useUncategorizeTransaction } from '@/hooks/query';
+import { useAbilityContext } from '@/hooks/utils/useAbilityContext';
 
 interface AccountTransactionsDataTableProps
   extends Pick<WithDrawerActionsProps, 'openDrawer'>,
+    Pick<WithAlertActionsProps, 'openAlert'>,
     Pick<WithBankingProps, 'categorizedTransactionsSelected'>,
     Pick<WithBankingActionsProps, 'setCategorizedTransactionsSelected'> {}
 
@@ -30,12 +38,19 @@ function AccountTransactionsDataTableInner({
   // #withDrawerActions
   openDrawer,
 
+  // #withAlertActions
+  openAlert,
+
   // #withBanking
   categorizedTransactionsSelected,
 
   // #withBankingActions
   setCategorizedTransactionsSelected,
 }: AccountTransactionsDataTableProps) {
+  const history = useHistory();
+  const location = useLocation();
+  const ability = useAbilityContext();
+
   // Retrieve table columns.
   const columns = useAccountTransactionsColumns();
 
@@ -81,21 +96,65 @@ function AccountTransactionsDataTableInner({
     }
   };
 
-  /** Shows a row menu only when a feed action is available. */
+  /** Navigates to the transaction's edit page and remembers the register URL for return. */
+  const handleEditTransaction = (transaction: AccountTransactionRow) => {
+    const actions = getRegisterTransactionActions(transaction);
+    if (!actions.editPath) return;
+    history.push({
+      pathname: actions.editPath,
+      state: { returnTo: location.pathname + location.search },
+    });
+  };
+
+  /** Opens the confirmation alert for deleting the selected transaction. */
+  const handleDeleteTransaction = (transaction: AccountTransactionRow) => {
+    const actions = getRegisterTransactionActions(transaction);
+    if (!actions.deleteAlert) return;
+    openAlert(actions.deleteAlert.name, actions.deleteAlert.payload);
+  };
+
+  /** Shows a row menu when any feed, edit, or delete action is available. */
   const renderMenu = (row: { original: AccountTransactionRow }) => {
     const { status, uncategorizedTransactionId } = row.original;
-    if (
-      uncategorizedTransactionId == null ||
-      (status !== 'categorized' && status !== 'matched')
-    ) {
+    const canUncategorize =
+      status === 'categorized' && uncategorizedTransactionId != null;
+    const canUnmatch =
+      status === 'matched' && uncategorizedTransactionId != null;
+
+    const actions = getRegisterTransactionActions(row.original);
+    const canEdit = Boolean(
+      actions.editPath &&
+        actions.editPermission &&
+        ability.can(
+          actions.editPermission.action,
+          actions.editPermission.subject,
+        ),
+    );
+    const canDelete = Boolean(
+      actions.deleteAlert &&
+        actions.deletePermission &&
+        ability.can(
+          actions.deletePermission.action,
+          actions.deletePermission.subject,
+        ),
+    );
+
+    if (!canUncategorize && !canUnmatch && !canEdit && !canDelete) {
       return null;
     }
+
     return (
       <ActionsMenu
         row={row}
         payload={{
           onUncategorize: handleUncategorizeTransaction,
           onUnmatch: handleUnmatchTransaction,
+          onEdit: handleEditTransaction,
+          onDelete: handleDeleteTransaction,
+          canUncategorize,
+          canUnmatch,
+          canEdit,
+          canDelete,
         }}
       />
     );
@@ -125,5 +184,6 @@ export const AccountTransactionsDataTable = FF.pipe(
     }),
   ),
   withBankingActions,
+  withAlertActions,
   withDrawerActions,
 );

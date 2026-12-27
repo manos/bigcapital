@@ -10,7 +10,7 @@ import {
 } from '@blueprintjs/core';
 import { useFormikContext } from 'formik';
 import React from 'react';
-import { useHistory } from 'react-router-dom';
+import { useHistory, useLocation } from 'react-router-dom';
 import { useReceiptFormContext } from './ReceiptFormProvider';
 import { useReceiptFormBrandingTemplatesOptions } from './utils';
 import type { ReceiptFormValues } from './utils';
@@ -24,6 +24,7 @@ import {
 } from '@/containers/BrandingTemplates/BrandingTemplatesSelectFields';
 import { useDrawerActions } from '@/hooks/state';
 import { MoreIcon } from '@/icons/More';
+import { navigateBackOrTo, type ReturnToLocationState } from '@/utils';
 
 type ReactClickHandler = React.MouseEventHandler<HTMLElement>;
 
@@ -33,6 +34,7 @@ type ReactClickHandler = React.MouseEventHandler<HTMLElement>;
 export function ReceiptFormFloatingActions() {
   // History context.
   const history = useHistory();
+  const location = useLocation<ReturnToLocationState | undefined>();
 
   const { openDrawer } = useDrawerActions();
 
@@ -80,7 +82,7 @@ export function ReceiptFormFloatingActions() {
 
   // Handle cancel button click.
   const handleCancelBtnClick: ReactClickHandler = () => {
-    history.goBack();
+    navigateBackOrTo(history, location);
   };
 
   // Handle the clear button click.

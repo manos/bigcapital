@@ -10,7 +10,7 @@ import {
 } from '@blueprintjs/core';
 import { useFormikContext } from 'formik';
 import React from 'react';
-import { useHistory } from 'react-router-dom';
+import { useHistory, useLocation } from 'react-router-dom';
 import { useCreditNoteFormContext } from './CreditNoteFormProvider';
 import { useCreditNoteFormBrandingTemplatesOptions } from './utils';
 import type { CreditNoteFormValues } from './utils';
@@ -29,12 +29,14 @@ import {
 } from '@/containers/BrandingTemplates/BrandingTemplatesSelectFields';
 import { useDrawerActions } from '@/hooks/state';
 import { MoreIcon } from '@/icons/More';
+import { navigateBackOrTo, type ReturnToLocationState } from '@/utils';
 
 /**
  * Credit note floating actions.
  */
 export function CreditNoteFloatingActions() {
   const history = useHistory();
+  const location = useLocation<ReturnToLocationState | undefined>();
   const { openDrawer } = useDrawerActions();
 
   // Formik context.
@@ -89,7 +91,7 @@ export function CreditNoteFloatingActions() {
 
   // Handle cancel button click.
   const handleCancelBtnClick = (event: React.MouseEvent<HTMLElement>) => {
-    history.goBack();
+    navigateBackOrTo(history, location);
   };
 
   // Handle clear button click.

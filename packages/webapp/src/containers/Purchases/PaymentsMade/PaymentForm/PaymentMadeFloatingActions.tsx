@@ -11,12 +11,13 @@ import {
 import classNames from 'classnames';
 import { useFormikContext } from 'formik';
 import React from 'react';
-import { useHistory } from 'react-router-dom';
+import { useHistory, useLocation } from 'react-router-dom';
 import { usePaymentMadeFormContext } from './PaymentMadeFormProvider';
 import type { PaymentMadeFormValues } from './utils';
 import { Group, Icon, FormattedMessage as T } from '@/components';
 import { PageForm } from '@/components/PageForm';
 import { CLASSES } from '@/constants/classes';
+import { navigateBackOrTo, type ReturnToLocationState } from '@/utils';
 
 /**
  * Payment made floating actions bar.
@@ -24,6 +25,7 @@ import { CLASSES } from '@/constants/classes';
 export function PaymentMadeFloatingActions() {
   // History context.
   const history = useHistory();
+  const location = useLocation<ReturnToLocationState | undefined>();
 
   // Formik context.
   const { isSubmitting, resetForm, submitForm } =
@@ -44,7 +46,7 @@ export function PaymentMadeFloatingActions() {
 
   // Handle cancel button click.
   const handleCancelBtnClick = () => {
-    history.goBack();
+    navigateBackOrTo(history, location);
   };
 
   // Handle submit & new button click.

@@ -1,11 +1,14 @@
 import { Position, ControlGroup } from '@blueprintjs/core';
+import { useFormikContext } from 'formik';
 import React from 'react';
 import intl from 'react-intl-universal';
 import { MoneyInOutTransactionNoField } from '../../_components';
+import { SplitEntriesSection } from '../../SplitEntriesSection';
 import { useMoneyOutDialogContext } from '../MoneyOutDialogProvider';
 import { MoneyOutExchangeRateField } from '../MoneyOutExchangeRateField';
 import { useMoneyOutFieldsContext } from '../MoneyOutFieldsProvider';
 import { useSetPrimaryBranchToForm, BranchRowDivider } from '../utils';
+import type { MoneyOutFormValues } from '../types';
 import type { Account } from '@bigcapital/sdk-ts';
 import {
   FormattedMessage as T,
@@ -32,9 +35,15 @@ import { useDateInputFormatter } from '@/hooks';
 export function TransferToAccountFormFields() {
   const { accounts, branches } = useMoneyOutDialogContext();
   const { account } = useMoneyOutFieldsContext();
+  const { values } = useFormikContext<MoneyOutFormValues>();
 
   useSetPrimaryBranchToForm();
   const dateInputFormatter = useDateInputFormatter();
+  const splitFilterTypes = [
+    ACCOUNT_TYPE.CASH,
+    ACCOUNT_TYPE.BANK,
+    ACCOUNT_TYPE.CREDIT_CARD,
+  ];
 
   return (
     <React.Fragment>
@@ -102,24 +111,24 @@ export function TransferToAccountFormFields() {
       <MoneyOutExchangeRateField />
 
       <Row>
-        <Col xs={5}>
-          {/*------------ transfer from account -----------*/}
-          <FFormGroup
-            name={'creditAccountId'}
-            label={<T id={'cash_flow_transaction.label_transfer_to_account'} />}
-            labelInfo={<FieldRequiredHint />}
-          >
-            <FAccountsSuggestField
+        {!values.isSplit && (
+          <Col xs={5}>
+            {/*------------ transfer from account -----------*/}
+            <FFormGroup
               name={'creditAccountId'}
-              items={accounts}
-              filterByTypes={[
-                ACCOUNT_TYPE.CASH,
-                ACCOUNT_TYPE.BANK,
-                ACCOUNT_TYPE.CREDIT_CARD,
-              ]}
-            />
-          </FFormGroup>
-        </Col>
+              label={
+                <T id={'cash_flow_transaction.label_transfer_to_account'} />
+              }
+              labelInfo={<FieldRequiredHint />}
+            >
+              <FAccountsSuggestField
+                name={'creditAccountId'}
+                items={accounts}
+                filterByTypes={splitFilterTypes}
+              />
+            </FFormGroup>
+          </Col>
+        )}
 
         <Col xs={5}>
           {/*------------ Reference -----------*/}
@@ -128,6 +137,12 @@ export function TransferToAccountFormFields() {
           </FFormGroup>
         </Col>
       </Row>
+
+      <SplitEntriesSection
+        accounts={accounts}
+        filterByTypes={splitFilterTypes}
+        currencyCode={(account as Account | undefined)?.currencyCode}
+      />
 
       {/*------------ Description -----------*/}
       <FFormGroup name={'description'} label={intl.get('description')}>

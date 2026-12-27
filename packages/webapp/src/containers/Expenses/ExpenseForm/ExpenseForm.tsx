@@ -5,7 +5,7 @@ import * as FF from 'fp-ts/function';
 import { defaultTo, sumBy, isEmpty } from 'lodash';
 import React, { useMemo } from 'react';
 import intl from 'react-intl-universal';
-import { useHistory } from 'react-router-dom';
+import { useHistory, useLocation } from 'react-router-dom';
 import { ExpenseFloatingFooter } from './ExpenseFloatingActions';
 import {
   CreateExpenseFormSchema,
@@ -28,6 +28,7 @@ import { AppToaster, Box } from '@/components';
 import { PageForm } from '@/components/PageForm';
 import { withDashboardActions } from '@/containers/Dashboard/withDashboardActions';
 import { useCurrentOrganizationBaseCurrency } from '@/hooks/query';
+import { getReturnPath, type ReturnToLocationState } from '@/utils';
 
 /**
  * Expense form.
@@ -52,6 +53,7 @@ function ExpenseFormInner() {
   const isNewMode = !expenseId;
 
   const history = useHistory();
+  const location = useLocation<ReturnToLocationState | undefined>();
 
   const initialValues = useMemo<ExpenseFormValues>(
     () => ({
@@ -103,7 +105,7 @@ function ExpenseFormInner() {
       setSubmitting(false);
 
       if (currentSubmitPayload.redirect) {
-        history.push('/expenses');
+        history.push(getReturnPath(location, '/expenses'));
       }
       if (currentSubmitPayload.resetForm) {
         resetForm();

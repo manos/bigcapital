@@ -85,6 +85,27 @@ export class BankTransactionGL {
    */
   private getJournalEntries(): ILedgerEntry[] {
     const debitEntry = this.cashflowDebitGLEntry;
+    const entries = this.bankTransactionModel.entries;
+
+    if (entries && entries.length > 0) {
+      const exchangeRate = this.bankTransactionModel.exchangeRate || 1;
+      const commonEntry = this.commonEntry;
+      const lineEntries: ILedgerEntry[] = entries.map((entry, idx) => {
+        const lineLocalAmount = entry.amount * exchangeRate;
+
+        return {
+          ...commonEntry,
+          note: entry.description || commonEntry.note,
+          credit: this.bankTransactionModel.isCashDebit ? lineLocalAmount : 0,
+          debit: this.bankTransactionModel.isCashCredit ? lineLocalAmount : 0,
+          accountId: entry.creditAccountId,
+          accountNormal: entry.creditAccount?.accountNormal,
+          index: idx + 2,
+        };
+      });
+      return [debitEntry, ...lineEntries];
+    }
+
     const creditEntry = this.cashflowCreditGLEntry;
 
     return [debitEntry, creditEntry];

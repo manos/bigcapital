@@ -1,4 +1,5 @@
 import {
+  AnchorButton,
   Button,
   Classes,
   NavbarGroup,
@@ -12,6 +13,7 @@ import {
 } from '@blueprintjs/core';
 import * as FF from 'fp-ts/function';
 import React from 'react';
+import { useHistory } from 'react-router-dom';
 import { useAccountDrawerContext } from './AccountDrawerProvider';
 import {
   Icon,
@@ -31,11 +33,16 @@ import {
   WithDialogActionsProps,
 } from '@/containers/Dialog/withDialogActions';
 import { AccountDialogAction } from '@/containers/Dialogs/AccountDialog/utils';
+import {
+  withDrawerActions,
+  WithDrawerActionsProps,
+} from '@/containers/Drawer/withDrawerActions';
 import { safeCallback } from '@/utils';
 
 interface AccountDrawerActionBarInnerProps
   extends WithDialogActionsProps,
-    WithAlertActionsProps {}
+    WithAlertActionsProps,
+    Pick<WithDrawerActionsProps, 'closeDrawer'> {}
 
 /**
  * Account drawer action bar.
@@ -46,13 +53,38 @@ function AccountDrawerActionBarInner({
 
   // #withAlertsDialog
   openAlert,
+
+  // #withDrawerActions
+  closeDrawer,
 }: AccountDrawerActionBarInnerProps) {
+  const history = useHistory();
   // Account drawer context.
-  const { account } = useAccountDrawerContext();
+  const { account, drawerName } = useAccountDrawerContext();
 
   if (!account) {
     return null;
   }
+
+  const registerTarget = {
+    pathname: `/cashflow-accounts/${account.id}/transactions`,
+    state: { focusAccountName: true },
+  };
+  const registerHref = history.createHref(registerTarget);
+
+  const handleViewRegisterClick = (event: React.MouseEvent<HTMLElement>) => {
+    if (
+      event.metaKey ||
+      event.ctrlKey ||
+      event.shiftKey ||
+      event.altKey ||
+      event.button !== 0
+    ) {
+      return;
+    }
+    event.preventDefault();
+    closeDrawer(drawerName);
+    history.push(registerTarget);
+  };
 
   // Handle new child button click.
   const onNewChildAccount = () => {
@@ -85,6 +117,14 @@ function AccountDrawerActionBarInner({
   return (
     <DrawerActionsBar>
       <NavbarGroup>
+        <AnchorButton
+          className={Classes.MINIMAL}
+          icon={<Icon icon="reader-18" />}
+          text={<T id={'accounts.view_register'} />}
+          href={registerHref}
+          onClick={handleViewRegisterClick}
+        />
+        <NavbarDivider />
         <Can I={AccountAction.Edit} a={AbilitySubject.Account}>
           <Button
             className={Classes.MINIMAL}
@@ -155,4 +195,5 @@ export const AccountDrawerActionBar = FF.pipe(
   AccountDrawerActionBarInner,
   withAlertActions,
   withDialogActions,
+  withDrawerActions,
 );

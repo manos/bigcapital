@@ -5,7 +5,7 @@ import * as FF from 'fp-ts/function';
 import { isEmpty, defaultTo } from 'lodash';
 import React from 'react';
 import intl from 'react-intl-universal';
-import { useHistory } from 'react-router-dom';
+import { useHistory, useLocation } from 'react-router-dom';
 import {
   InvoiceExchangeRateSync,
   InvoiceNoSyncSettingsToForm,
@@ -35,7 +35,13 @@ import { PageForm } from '@/components/PageForm';
 import { withDashboardActions } from '@/containers/Dashboard/withDashboardActions';
 import { isItemOrDescriptionEntry } from '@/containers/Entries/utils';
 import { useCurrentOrganizationBaseCurrency } from '@/hooks/query';
-import { orderingLinesIndexes, safeSumBy, transactionNumber } from '@/utils';
+import {
+  getReturnPath,
+  orderingLinesIndexes,
+  safeSumBy,
+  transactionNumber,
+  type ReturnToLocationState,
+} from '@/utils';
 
 type InvoiceFormRootProps = Record<string, never>;
 
@@ -46,6 +52,7 @@ function InvoiceFormRoot({}: InvoiceFormRootProps) {
   const baseCurrency = useCurrentOrganizationBaseCurrency();
 
   const history = useHistory();
+  const location = useLocation<ReturnToLocationState | undefined>();
 
   // Invoice form context.
   const {
@@ -138,7 +145,7 @@ function InvoiceFormRoot({}: InvoiceFormRootProps) {
       setSubmitting(false);
 
       if (submitPayload?.redirect) {
-        history.push('/invoices');
+        history.push(getReturnPath(location, '/invoices'));
       }
       if (submitPayload?.resetForm) {
         resetFormState({ resetForm, initialValues, values });

@@ -4,7 +4,7 @@ import { Formik, Form, FormikHelpers } from 'formik';
 import { defaultTo, isEmpty } from 'lodash';
 import React from 'react';
 import intl from 'react-intl-universal';
-import { useHistory } from 'react-router-dom';
+import { useHistory, useLocation } from 'react-router-dom';
 import {
   CreditNoteExchangeRateSync,
   CreditNoteSyncIncrementSettingsToForm,
@@ -31,7 +31,13 @@ import { AppToaster } from '@/components';
 import { PageForm } from '@/components/PageForm';
 import { isItemOrDescriptionEntry } from '@/containers/Entries/utils';
 import { useCurrentOrganizationBaseCurrency } from '@/hooks/query';
-import { orderingLinesIndexes, transactionNumber, safeSumBy } from '@/utils';
+import {
+  getReturnPath,
+  orderingLinesIndexes,
+  transactionNumber,
+  safeSumBy,
+  type ReturnToLocationState,
+} from '@/utils';
 
 type CreditNoteFormInnerProps = Record<string, never>;
 
@@ -42,6 +48,7 @@ function CreditNoteFormInner({}: CreditNoteFormInnerProps) {
   const baseCurrency = useCurrentOrganizationBaseCurrency();
 
   const history = useHistory();
+  const location = useLocation<ReturnToLocationState | undefined>();
 
   // Credit note form context.
   const {
@@ -124,7 +131,7 @@ function CreditNoteFormInner({}: CreditNoteFormInnerProps) {
       setSubmitting(false);
 
       if (submitPayload?.redirect) {
-        history.push('/credit-notes');
+        history.push(getReturnPath(location, '/credit-notes'));
       }
       if (submitPayload?.resetForm) {
         resetForm();

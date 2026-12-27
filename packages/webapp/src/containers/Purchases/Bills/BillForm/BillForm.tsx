@@ -4,7 +4,7 @@ import { Formik, Form, type FormikHelpers } from 'formik';
 import { isEmpty } from 'lodash';
 import { useMemo } from 'react';
 import intl from 'react-intl-universal';
-import { useHistory } from 'react-router-dom';
+import { useHistory, useLocation } from 'react-router-dom';
 import { BillFloatingActions } from './BillFloatingActions';
 import { EditBillFormSchema, CreateBillFormSchema } from './BillForm.schema';
 import { BillFormEntriesActions } from './BillFormEntriesActions';
@@ -24,7 +24,7 @@ import {
 import { AppToaster, Box } from '@/components';
 import { PageForm } from '@/components/PageForm';
 import { useCurrentOrganizationBaseCurrency } from '@/hooks/query';
-import { safeSumBy } from '@/utils';
+import { getReturnPath, safeSumBy, type ReturnToLocationState } from '@/utils';
 
 type BillSubmitError = {
   data?: { errors?: { type: string }[] };
@@ -37,6 +37,7 @@ function BillFormInner() {
   const baseCurrency = useCurrentOrganizationBaseCurrency();
 
   const history = useHistory();
+  const location = useLocation<ReturnToLocationState | undefined>();
 
   // Bill form context.
   const { bill, isNewMode, submitPayload, createBillMutate, editBillMutate } =
@@ -88,7 +89,7 @@ function BillFormInner() {
       setSubmitting(false);
 
       if (submitPayload.redirect) {
-        history.push('/bills');
+        history.push(getReturnPath(location, '/bills'));
       }
       if (submitPayload.resetForm) {
         resetForm();

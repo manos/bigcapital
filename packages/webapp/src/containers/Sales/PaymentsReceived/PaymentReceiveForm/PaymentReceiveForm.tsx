@@ -5,7 +5,7 @@ import * as FF from 'fp-ts/function';
 import { isEmpty, defaultTo } from 'lodash';
 import React from 'react';
 import intl from 'react-intl-universal';
-import { useHistory } from 'react-router-dom';
+import { useHistory, useLocation } from 'react-router-dom';
 import { PaymentReceiveSyncIncrementSettingsToForm } from './components';
 import { PaymentReceiveFormFloatingActions as PaymentReceiveFloatingActions } from './PaymentReceiveFloatingActions';
 import {
@@ -39,7 +39,11 @@ import { AppToaster } from '@/components';
 import { PageForm } from '@/components/PageForm';
 import { withDialogActions } from '@/containers/Dialog/withDialogActions';
 import { useCurrentOrganizationBaseCurrency } from '@/hooks/query';
-import { transactionNumber } from '@/utils';
+import {
+  getReturnPath,
+  transactionNumber,
+  type ReturnToLocationState,
+} from '@/utils';
 
 type WithDialogActionsProps = {
   openDialog: (name: string, payload?: Record<string, unknown>) => void;
@@ -54,6 +58,7 @@ function PaymentReceiveFormRoot({ openDialog }: PaymentReceiveFormRootProps) {
   const baseCurrency = useCurrentOrganizationBaseCurrency();
 
   const history = useHistory();
+  const location = useLocation<ReturnToLocationState | undefined>();
 
   const {
     isNewMode,
@@ -143,7 +148,7 @@ function PaymentReceiveFormRoot({ openDialog }: PaymentReceiveFormRootProps) {
       });
 
       if (submitPayload.redirect) {
-        history.push('/payments-received');
+        history.push(getReturnPath(location, '/payments-received'));
       }
       if (submitPayload.resetForm) {
         resetFormState({ resetForm, initialValues, values });

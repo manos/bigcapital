@@ -8,7 +8,26 @@ const Schema = Yup.object().shape({
   transactionNumber: Yup.string(),
   transactionType: Yup.string().required(),
   referenceNo: Yup.string(),
-  creditAccountId: Yup.number().required(),
+  creditAccountId: Yup.number().when('isSplit', {
+    is: true,
+    then: Yup.number().notRequired(),
+    otherwise: Yup.number().required(),
+  }),
+  isSplit: Yup.boolean(),
+  entries: Yup.array().when('isSplit', {
+    is: true,
+    then: Yup.array()
+      .of(
+        Yup.object().shape({
+          creditAccountId: Yup.number().required(),
+          amount: Yup.number().moreThan(0).required(),
+          description: Yup.string().nullable(),
+        }),
+      )
+      .min(2)
+      .required(),
+    otherwise: Yup.array().notRequired(),
+  }),
   cashflowAccountId: Yup.string().required(),
   branchId: Yup.string(),
   exchangeRate: Yup.number(),

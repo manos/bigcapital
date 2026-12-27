@@ -68,15 +68,41 @@ export function BankFeedTable<T extends BP_RowData>({
   /** Keeps the categorization checkbox independent of ordinary cell clicks. */
   const getCellProps: BP_TableProps<T>['getCellProps'] = ({ column, row }) => {
     if (column.id === 'categorize_include') return;
+    const isInteractive = Boolean(onTransactionClick || renderMenu);
+
     return {
       className: onTransactionClick ? styles.transactionCell : undefined,
       'data-testId':
         column.id === rowLabelColumn ? `${feed}-transaction-row` : undefined,
+      tabIndex: column.id === rowLabelColumn && isInteractive ? 0 : undefined,
       onClick: onTransactionClick
         ? onCellDetailClick(
             /** Opens the clicked transaction or adds it to the current categorization. */
             () => onTransactionClick(row.original),
           )
+        : undefined,
+      onKeyDown: isInteractive
+        ? (event) => {
+            if (event.key === 'Enter' && onTransactionClick) {
+              event.preventDefault();
+              onTransactionClick(row.original);
+            } else if (
+              renderMenu &&
+              (event.key === 'ContextMenu' ||
+                (event.key === 'F10' && event.shiftKey))
+            ) {
+              event.preventDefault();
+              const rect = event.currentTarget.getBoundingClientRect();
+              event.currentTarget.dispatchEvent(
+                new MouseEvent('contextmenu', {
+                  bubbles: true,
+                  cancelable: true,
+                  clientX: rect.left + rect.width / 2,
+                  clientY: rect.top + rect.height / 2,
+                }),
+              );
+            }
+          }
         : undefined,
     };
   };

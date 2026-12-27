@@ -17,6 +17,8 @@ import {
   UseQueryOptions,
 } from '@tanstack/react-query';
 import { useApiFetcher } from '../../useRequest';
+import { accountsKeys } from '../accounts/query-keys';
+import { cashflowAccountsKeys } from '../cashflow-accounts/query-keys';
 import { paymentMadesKeys } from './query-keys';
 import type {
   BillPaymentsListResponse,
@@ -35,6 +37,14 @@ const commonInvalidateQueries = (client: ReturnType<typeof useQueryClient>) => {
   client.invalidateQueries({ queryKey: paymentMadesKeys.newEntries() });
   client.invalidateQueries({
     queryKey: paymentMadesKeys.editPage(null).slice(0, 1),
+  });
+  client.invalidateQueries({ queryKey: accountsKeys.all() });
+  client.invalidateQueries({ queryKey: cashflowAccountsKeys.all() });
+  client.invalidateQueries({
+    queryKey: cashflowAccountsKeys.transactions().slice(0, 1),
+  });
+  client.invalidateQueries({
+    queryKey: cashflowAccountsKeys.transactionsInfinity().slice(0, 1),
   });
 };
 
