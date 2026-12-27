@@ -25,7 +25,7 @@
 
 On December 16, 2026, upstream Bigcapital introduced a proprietary `LICENSE.enterprise` and paywalled self-hosted features behind a paid Enterprise license key (multi-organization Workspaces, Budgeting, Audit Logs, Recurring Journals, Batch Tracking, Landed Costs, and Manual Journal Templates).
 
-This repository (`manos/bigcapital-opensource`) is forked cleanly from [`787b9109b`](https://github.com/bigcapitalhq/bigcapital/commit/787b9109b) (PR #2004, December 16, 2026), the last pure **GNU AGPL v3** commit before that enterprise bullshit landed. We maintain the non-enterprise, fully open-source edition with all features unlocked for self-hosting, and selectively cherry-pick upstream pure-AGPL features and bugfixes going forward.
+This repository (`manos/bigcapital-opensource`) is forked cleanly from [`787b9109b`](https://github.com/bigcapitalhq/bigcapital/commit/787b9109b) (PR #2004, December 16, 2026), the last pure **GNU AGPL v3** commit before that enterprise paywall landed and restricted functionality people depended on. We maintain the non-enterprise, fully open-source edition with all features unlocked for self-hosting, and selectively cherry-pick upstream pure-AGPL features and bugfixes going forward.
 
 - **AGPL fork base:** `2026-12-16` ([`787b9109b`](https://github.com/bigcapitalhq/bigcapital/commit/787b9109b))
 - **Rebased / last upstream sync:** `2026-12-26` ([`b88cc0300`](https://github.com/bigcapitalhq/bigcapital/commit/b88cc0300))
