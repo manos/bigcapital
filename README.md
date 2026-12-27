@@ -9,7 +9,7 @@
 <h1 align="center">Bigcapital Open Source</h1>
 
 <p align="center">
-  <strong>GNU AGPL v3 fork of Bigcapital, forked pre-enterprise bullshit.</strong>
+  <strong>Open-source GNU AGPL v3 fork of Bigcapital for self-hosting.</strong>
 </p>
 
 <p align="center">

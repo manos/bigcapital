@@ -718,6 +718,7 @@ const buildDashboardRoutes = () => [
     pageTitle: 'Expenses Import',
     sidebarExpand: false,
     backLink: true,
+    defaultSearchResource: RESOURCES_TYPES.EXPENSE,
   },
   {
     path: `/expenses/new`,
@@ -731,6 +732,7 @@ const buildDashboardRoutes = () => [
     pageTitle: intl.get('new_expense'),
     sidebarExpand: false,
     backLink: true,
+    defaultSearchResource: RESOURCES_TYPES.EXPENSE,
   },
   {
     path: `/expenses/:id/edit`,
@@ -743,6 +745,7 @@ const buildDashboardRoutes = () => [
     pageTitle: intl.get('edit_expense'),
     sidebarExpand: false,
     backLink: true,
+    defaultSearchResource: RESOURCES_TYPES.EXPENSE,
   },
   {
     path: `/expenses`,
@@ -754,6 +757,7 @@ const buildDashboardRoutes = () => [
     breadcrumb: intl.get('expenses'),
     pageTitle: intl.get('expenses'),
     hotkey: 'shift+x',
+    defaultSearchResource: RESOURCES_TYPES.EXPENSE,
   },
   // Customers
   {
