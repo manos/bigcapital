@@ -4,6 +4,7 @@ import * as path from 'node:path';
 import { Logger } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
 import { Test } from '@nestjs/testing';
+import { resolveStorageProvider } from '@/common/config/storage';
 import { LocalStorageProvider } from './LocalStorageProvider';
 import { S3StorageProvider } from './S3StorageProvider';
 import { STORAGE_PROVIDER, StorageModule } from './Storage.module';
@@ -145,5 +146,67 @@ describe('StorageModule', () => {
         ],
       }).compile(),
     ).rejects.toThrow(/Unsupported STORAGE_PROVIDER "gcs"/);
+  });
+
+  it('defaults to local when STORAGE_PROVIDER and S3_BUCKET are both unset', async () => {
+    const tempRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'bigcapital-def-'));
+    try {
+      expect(resolveStorageProvider({})).toBe('local');
+      expect(resolveStorageProvider({ S3_BUCKET: 'my-bucket' })).toBe('s3');
+      expect(
+        resolveStorageProvider({
+          STORAGE_PROVIDER: 'local',
+          S3_BUCKET: 'my-bucket',
+        }),
+      ).toBe('local');
+
+      const moduleRef = await Test.createTestingModule({
+        imports: [
+          ConfigModule.forRoot({
+            isGlobal: true,
+            ignoreEnvFile: true,
+            load: [
+              () => ({
+                app: { baseUrl: 'http://localhost:3000' },
+                jwt: { secret: 'secret' },
+                storage: { localPath: tempRoot },
+                s3: {},
+              }),
+            ],
+          }),
+          StorageModule,
+        ],
+      }).compile();
+
+      await moduleRef.init();
+      expect(moduleRef.get(STORAGE_PROVIDER)).toBeInstanceOf(
+        LocalStorageProvider,
+      );
+      await moduleRef.close();
+    } finally {
+      fs.rmSync(tempRoot, { recursive: true, force: true });
+    }
+  });
+
+  it('defaults to s3 when STORAGE_PROVIDER is unset and S3_BUCKET is configured', async () => {
+    const moduleRef = await Test.createTestingModule({
+      imports: [
+        ConfigModule.forRoot({
+          isGlobal: true,
+          ignoreEnvFile: true,
+          load: [
+            () => ({
+              storage: {},
+              s3: { region: 'us-east-1', bucket: 'existing-bucket' },
+            }),
+          ],
+        }),
+        StorageModule,
+      ],
+    }).compile();
+
+    await moduleRef.init();
+    expect(moduleRef.get(STORAGE_PROVIDER)).toBeInstanceOf(S3StorageProvider);
+    await moduleRef.close();
   });
 });

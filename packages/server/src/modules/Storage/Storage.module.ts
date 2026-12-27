@@ -26,9 +26,13 @@ export type {
       provide: STORAGE_PROVIDER,
       inject: [ConfigService],
       useFactory: (configService: ConfigService): StorageProvider => {
-        const provider = (
-          configService.get<string>('storage.provider') || 's3'
-        ).toLowerCase();
+        const explicitProvider = configService
+          .get<string>('storage.provider')
+          ?.trim()
+          .toLowerCase();
+        const s3Config = configService.get('s3') ?? {};
+        const provider =
+          explicitProvider || (s3Config.bucket?.trim() ? 's3' : 'local');
 
         if (provider === 'local') {
           return new LocalStorageProvider(configService);
@@ -40,7 +44,6 @@ export type {
           );
         }
 
-        const s3Config = configService.get('s3') ?? {};
         const { accessKeyId, secretAccessKey } = s3Config;
         const s3Client = new S3Client({
           region: s3Config.region,

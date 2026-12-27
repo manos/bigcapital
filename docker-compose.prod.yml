@@ -48,7 +48,8 @@ services:
     depends_on:
       - mysql
       - redis
-      - garage
+    volumes:
+      - attachments:/data/attachments
     restart: on-failure
     labels:
       - "com.centurylinklabs.watchtower.enable=true"
@@ -183,6 +184,10 @@ volumes:
 
   redis:
     name: bigcapital_prod_redis
+    driver: local
+
+  attachments:
+    name: bigcapital_prod_attachments
     driver: local
 
   garage:

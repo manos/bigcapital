@@ -36,7 +36,7 @@ This repository (`manos/bigcapital-opensource`) is forked cleanly from [`787b910
 - **Financial Overview Dashboard:** Custom cash/accrual overview on the Homepage with Receivables, Payables, Cash Flow trend, monthly Income vs. Expense, Top Expenses breakdown, Bank & Credit Card balances, Financial Snapshot, and a 1-hour Redis cache with manual refresh.
 - **Drop-in Webapp Extension Registry:** Add custom routes, sidebar submenus, and Homepage tabs under `packages/webapp/src/extensions/` without modifying core webapp files.
 - **Better List UX & Quick Find:** Inline truncated descriptions with hover tooltips on Expenses, Manual Journals, Customers, and Vendors, plus Expenses searchable directly from Quick Find.
-- **Local Filesystem Storage Provider:** Set `STORAGE_PROVIDER=local` and `LOCAL_STORAGE_PATH` to store attachments, documents, item images, and logos on local disk with HMAC-signed URLs instead of requiring S3/R2/Garage.
+- **Local Filesystem Storage by Default:** Stores attachments, documents, item images, and logos on local disk (`/data/attachments`) with HMAC-signed URLs out of the box, with optional S3/R2/Garage support (`STORAGE_PROVIDER=s3` or whenever `S3_BUCKET` is set).
 - **Account Registers & Split Transactions:** Open any Chart of Accounts entry as a full register with account-type-aware column labels, inline Edit/Delete returning to the register, and split Money In/Out across multiple category accounts.
 - **Duplicate / Clone Transactions:** One-click Duplicate action (and `POST .../:id/duplicate` API) for Sale Invoices, Sale Estimates, Sale Receipts, Bills, Credit Notes, Expenses, and Manual Journals.
 - **Taxes on Sale Estimates:** Tax-inclusive and tax-exclusive per-line tax rates on estimates, PDF tax breakdowns, and tax-preserving Estimate-to-Invoice conversion.
@@ -61,12 +61,12 @@ Bigcapital Open Source is licensed under the [GNU AGPL v3](LICENSE). Pre-built c
 - Server: `ghcr.io/manos/bigcapital-server:latest`
 - Webapp: `ghcr.io/manos/bigcapital-webapp:latest`
 
-See `docker-compose.yml` and `.env.example` in this repository for required environment variables (MariaDB, Redis, S3-compatible storage, JWT secret).
+See `docker-compose.prod.yml` and `.env.example` in this repository for required environment variables (MariaDB, Redis, JWT secret; attachments default to local disk, with S3/R2/Garage optional).
 
 ### Local Development
 
 1. `cp .env.example .env`
-2. `docker compose up -d` (MariaDB, Redis, Gotenberg, Garage/S3)
+2. `docker compose up -d` (MariaDB, Redis, Gotenberg; Garage is optional)
 3. `pnpm install`
 4. `pnpm run build:server`
 5. `pnpm run system:migrate:latest`
