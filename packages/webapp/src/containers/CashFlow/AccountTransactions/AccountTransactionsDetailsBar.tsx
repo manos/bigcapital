@@ -8,13 +8,20 @@ import {
 } from '@blueprintjs/core';
 import React from 'react';
 import intl from 'react-intl-universal';
-import { useHistory } from 'react-router-dom';
+import { useHistory, useLocation } from 'react-router-dom';
 import styled from 'styled-components';
 import { useAccountTransactionsContext } from './AccountTransactionsProvider';
 import type { BankingAccountsListResponse } from '@bigcapital/sdk-ts';
 import { Icon } from '@/components';
 import { useAppShellContext } from '@/components/AppShell/AppContentShell/AppContentShellProvider';
+import { ACCOUNT_TYPE } from '@/constants/accountTypes';
 import { NS } from '@/constants/classes';
+
+const CASHFLOW_ACCOUNT_TYPES: string[] = [
+  ACCOUNT_TYPE.BANK,
+  ACCOUNT_TYPE.CASH,
+  ACCOUNT_TYPE.CREDIT_CARD,
+];
 
 interface AccountDetailsBarProps {
   accounts: BankingAccountsListResponse;
@@ -24,6 +31,8 @@ interface AccountDetailsBarProps {
   bankBalanceFormatted?: string;
   isLoading: boolean;
   showBalances?: boolean;
+  showBankBalance?: boolean;
+  accountButtonRef?: React.Ref<HTMLButtonElement>;
   onAccountSelect: (accountId: number) => void;
 }
 
@@ -35,6 +44,8 @@ export function AccountDetailsBar({
   bankBalanceFormatted,
   isLoading,
   showBalances = true,
+  showBankBalance = true,
+  accountButtonRef,
   onAccountSelect,
 }: AccountDetailsBarProps) {
   return (
@@ -44,6 +55,7 @@ export function AccountDetailsBar({
       ) : (
         <>
           <Popover
+            disabled={!accounts.length}
             content={
               <AccountSwitchMenu>
                 {accounts.map((account) => (
@@ -64,9 +76,13 @@ export function AccountDetailsBar({
             minimal
           >
             <AccountSwitchButtonBase
+              ref={accountButtonRef}
               minimal
-              disabled={!accounts.length}
-              rightIcon={<Icon icon="caret-down-16" iconSize={16} />}
+              rightIcon={
+                accounts.length ? (
+                  <Icon icon="caret-down-16" iconSize={16} />
+                ) : undefined
+              }
             >
               <AccountSwitchText>
                 {accountName ?? intl.get('select_account')}
@@ -79,12 +95,14 @@ export function AccountDetailsBar({
                 {intl.get('cash_flow_transaction.balance_in_bigcapital')}
                 <AccountBalanceAmount>{formattedAmount}</AccountBalanceAmount>
               </AccountBalanceItemWrap>
-              <AccountBalanceItemWrap>
-                {intl.get('banking.reconciliation.bank_balance')}
-                <AccountBalanceAmount>
-                  {bankBalanceFormatted}
-                </AccountBalanceAmount>
-              </AccountBalanceItemWrap>
+              {showBankBalance && (
+                <AccountBalanceItemWrap>
+                  {intl.get('banking.reconciliation.bank_balance')}
+                  <AccountBalanceAmount>
+                    {bankBalanceFormatted}
+                  </AccountBalanceAmount>
+                </AccountBalanceItemWrap>
+              )}
             </>
           )}
         </>
@@ -108,6 +126,7 @@ function AccountTransactionsDetailsBarSkeleton() {
 
 export function AccountTransactionsDetailsBar() {
   const { push } = useHistory();
+  const location = useLocation<{ focusAccountName?: boolean } | undefined>();
   const { hideAside } = useAppShellContext();
   const {
     cashflowAccounts,
@@ -115,6 +134,30 @@ export function AccountTransactionsDetailsBar() {
     currentAccount,
     isCurrentAccountLoading,
   } = useAccountTransactionsContext();
+
+  const accountButtonRef = React.useRef<HTMLButtonElement>(null);
+  const focusedVisitRef = React.useRef<string | null>(null);
+
+  React.useEffect(() => {
+    const visitKey = location.key ?? String(accountId);
+    if (
+      !isCurrentAccountLoading &&
+      location.state?.focusAccountName &&
+      focusedVisitRef.current !== visitKey
+    ) {
+      focusedVisitRef.current = visitKey;
+      accountButtonRef.current?.focus();
+    }
+  }, [
+    isCurrentAccountLoading,
+    location.state?.focusAccountName,
+    location.key,
+    accountId,
+  ]);
+
+  const showBankBalance =
+    !currentAccount?.accountType ||
+    CASHFLOW_ACCOUNT_TYPES.includes(currentAccount.accountType);
 
   return (
     <AccountDetailsBar
@@ -125,6 +168,8 @@ export function AccountTransactionsDetailsBar() {
       bankBalanceFormatted={currentAccount?.bankBalanceFormatted}
       isLoading={isCurrentAccountLoading}
       showBalances={hideAside}
+      showBankBalance={showBankBalance}
+      accountButtonRef={accountButtonRef}
       onAccountSelect={(id) => push(`/bank-accounts/${id}/transactions`)}
     />
   );

@@ -1,11 +1,14 @@
 import { Position, ControlGroup } from '@blueprintjs/core';
+import { useFormikContext } from 'formik';
 import React from 'react';
 import intl from 'react-intl-universal';
 import { MoneyInOutTransactionNoField } from '../../_components';
+import { SplitEntriesSection } from '../../SplitEntriesSection';
 import { useMoneyInDailogContext } from '../MoneyInDialogProvider';
 import { MoneyInExchangeRateField } from '../MoneyInExchangeRateField';
 import { useMoneyInFieldsContext } from '../MoneyInFieldsProvider';
 import { useSetPrimaryBranchToForm, BranchRowDivider } from '../utils';
+import type { MoneyInFormValues } from '../types';
 import type { Account } from '@bigcapital/sdk-ts';
 import {
   FAccountsSuggestField,
@@ -31,9 +34,11 @@ import { useDateInputFormatter } from '@/hooks';
 export function OwnerContributionFormFields() {
   const { accounts, branches } = useMoneyInDailogContext();
   const { account } = useMoneyInFieldsContext();
+  const { values } = useFormikContext<MoneyInFormValues>();
 
   useSetPrimaryBranchToForm();
   const dateInputFormatter = useDateInputFormatter();
+  const splitFilterTypes = [ACCOUNT_TYPE.EQUITY];
 
   return (
     <React.Fragment>
@@ -102,20 +107,22 @@ export function OwnerContributionFormFields() {
       <MoneyInExchangeRateField />
 
       <Row>
-        <Col xs={5}>
-          {/*------------ equity account -----------*/}
-          <FFormGroup
-            name={'creditAccountId'}
-            label={intl.get('cash_flow_transaction.label_equity_account')}
-            labelInfo={<FieldRequiredHint />}
-          >
-            <FAccountsSuggestField
+        {!values.isSplit && (
+          <Col xs={5}>
+            {/*------------ equity account -----------*/}
+            <FFormGroup
               name={'creditAccountId'}
-              items={accounts}
-              filterByTypes={[ACCOUNT_TYPE.EQUITY]}
-            />
-          </FFormGroup>
-        </Col>
+              label={intl.get('cash_flow_transaction.label_equity_account')}
+              labelInfo={<FieldRequiredHint />}
+            >
+              <FAccountsSuggestField
+                name={'creditAccountId'}
+                items={accounts}
+                filterByTypes={splitFilterTypes}
+              />
+            </FFormGroup>
+          </Col>
+        )}
 
         <Col xs={5}>
           {/*------------ Reference -----------*/}
@@ -124,6 +131,12 @@ export function OwnerContributionFormFields() {
           </FFormGroup>
         </Col>
       </Row>
+
+      <SplitEntriesSection
+        accounts={accounts}
+        filterByTypes={splitFilterTypes}
+        currencyCode={(account as Account | undefined)?.currencyCode}
+      />
 
       {/*------------ Description -----------*/}
       <FFormGroup name={'description'} label={intl.get('description')}>

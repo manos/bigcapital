@@ -12,6 +12,7 @@ import type { IResourceField } from '@/components/AdvancedFilter/interfaces';
 import { currencies as Currencies } from '@/constants/currencies';
 export * from './deep';
 export * from './flatten-infinity-pages';
+export * from './navigation';
 
 /** Strips leading slash from a path segment to avoid double slashes when joining with a base (e.g. `/api/` + path). */
 export const normalizeApiPath = (path) => (path || '').replace(/^\//, '');

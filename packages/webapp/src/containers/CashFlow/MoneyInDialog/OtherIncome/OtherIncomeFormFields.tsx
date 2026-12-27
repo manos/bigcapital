@@ -1,11 +1,14 @@
 import { Position, ControlGroup } from '@blueprintjs/core';
+import { useFormikContext } from 'formik';
 import React from 'react';
 import intl from 'react-intl-universal';
 import { MoneyInOutTransactionNoField } from '../../_components';
+import { SplitEntriesSection } from '../../SplitEntriesSection';
 import { useMoneyInDailogContext } from '../MoneyInDialogProvider';
 import { MoneyInExchangeRateField } from '../MoneyInExchangeRateField';
 import { useMoneyInFieldsContext } from '../MoneyInFieldsProvider';
 import { useSetPrimaryBranchToForm, BranchRowDivider } from '../utils';
+import type { MoneyInFormValues } from '../types';
 import type { Account } from '@bigcapital/sdk-ts';
 import {
   FAccountsSuggestField,
@@ -31,9 +34,11 @@ import { useDateInputFormatter } from '@/hooks';
 export function OtherIncomeFormFields() {
   const { accounts, branches } = useMoneyInDailogContext();
   const { account } = useMoneyInFieldsContext();
+  const { values } = useFormikContext<MoneyInFormValues>();
 
   useSetPrimaryBranchToForm();
   const dateInputFormatter = useDateInputFormatter();
+  const splitFilterTypes = [ACCOUNT_TYPE.INCOME, ACCOUNT_TYPE.OTHER_INCOME];
 
   return (
     <React.Fragment>
@@ -100,20 +105,22 @@ export function OtherIncomeFormFields() {
       <MoneyInExchangeRateField />
 
       <Row>
-        <Col xs={5}>
-          {/*------------ other income account -----------*/}
-          <FFormGroup
-            name={'creditAccountId'}
-            label={intl.get('cash_flow_transaction.other_income_account')}
-            labelInfo={<FieldRequiredHint />}
-          >
-            <FAccountsSuggestField
+        {!values.isSplit && (
+          <Col xs={5}>
+            {/*------------ other income account -----------*/}
+            <FFormGroup
               name={'creditAccountId'}
-              items={accounts}
-              filterByTypes={[ACCOUNT_TYPE.INCOME, ACCOUNT_TYPE.OTHER_INCOME]}
-            />
-          </FFormGroup>
-        </Col>
+              label={intl.get('cash_flow_transaction.other_income_account')}
+              labelInfo={<FieldRequiredHint />}
+            >
+              <FAccountsSuggestField
+                name={'creditAccountId'}
+                items={accounts}
+                filterByTypes={splitFilterTypes}
+              />
+            </FFormGroup>
+          </Col>
+        )}
 
         <Col xs={5}>
           {/*------------ Reference -----------*/}
@@ -122,6 +129,12 @@ export function OtherIncomeFormFields() {
           </FFormGroup>
         </Col>
       </Row>
+
+      <SplitEntriesSection
+        accounts={accounts}
+        filterByTypes={splitFilterTypes}
+        currencyCode={(account as Account | undefined)?.currencyCode}
+      />
 
       {/*------------ Description -----------*/}
       <FFormGroup name={'description'} label={intl.get('description')}>

@@ -30,7 +30,8 @@ export class BankTransactionGLEntriesService {
       .query(trx)
       .findById(cashflowTransactionId)
       .withGraphFetched('cashflowAccount')
-      .withGraphFetched('creditAccount');
+      .withGraphFetched('creditAccount')
+      .withGraphFetched('entries.creditAccount');
 
     // Retrieves the cashflow transaction ledger.
     const ledger = new BankTransactionGL(transaction).getCashflowLedger();

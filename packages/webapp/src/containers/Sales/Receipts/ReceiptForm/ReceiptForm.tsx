@@ -4,7 +4,7 @@ import { Formik, Form, FormikHelpers } from 'formik';
 import * as FF from 'fp-ts/function';
 import { isEmpty } from 'lodash';
 import intl from 'react-intl-universal';
-import { useHistory } from 'react-router-dom';
+import { useHistory, useLocation } from 'react-router-dom';
 import {
   ReceiptSyncAutoExRateToForm,
   ReceiptSyncIncrementSettingsToForm,
@@ -33,7 +33,13 @@ import { PageForm } from '@/components/PageForm';
 import { withDashboardActions } from '@/containers/Dashboard/withDashboardActions';
 import { isItemOrDescriptionEntry } from '@/containers/Entries/utils';
 import { useCurrentOrganizationBaseCurrency } from '@/hooks/query';
-import { orderingLinesIndexes, safeSumBy, transactionNumber } from '@/utils';
+import {
+  navigateAfterSave,
+  orderingLinesIndexes,
+  safeSumBy,
+  transactionNumber,
+  type ReturnToLocationState,
+} from '@/utils';
 
 type ReceiptFormRootProps = Record<string, never>;
 
@@ -44,6 +50,7 @@ function ReceiptFormRoot({}: ReceiptFormRootProps) {
   const baseCurrency = useCurrentOrganizationBaseCurrency();
 
   const history = useHistory();
+  const location = useLocation<ReturnToLocationState | undefined>();
 
   // Receipt form context.
   const {
@@ -127,7 +134,7 @@ function ReceiptFormRoot({}: ReceiptFormRootProps) {
       setSubmitting(false);
 
       if (submitPayload?.redirect) {
-        history.push('/receipts');
+        navigateAfterSave(history, location, '/receipts');
       }
       if (submitPayload?.resetForm) {
         resetFormState({ resetForm, initialValues, values });

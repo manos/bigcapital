@@ -1,14 +1,51 @@
 import { ToNumber } from '@/common/decorators/Validators';
+import { Type } from 'class-transformer';
 import {
+  IsArray,
   IsBoolean,
   IsDateString,
   IsInt,
   IsNotEmpty,
   IsNumber,
   IsOptional,
+  IsPositive,
   IsString,
+  ValidateIf,
+  ValidateNested,
 } from 'class-validator';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+
+export class CreateBankTransactionEntryDto {
+  @ApiProperty({
+    description: 'ID of the category account associated with this split line',
+    type: Number,
+    example: 1001,
+  })
+  @IsNotEmpty()
+  @ToNumber()
+  @IsInt()
+  creditAccountId: number;
+
+  @ApiProperty({
+    description: 'Amount for this split line',
+    type: Number,
+    example: 500.25,
+  })
+  @IsNotEmpty()
+  @ToNumber()
+  @IsNumber({ maxDecimalPlaces: 2 })
+  @IsPositive()
+  amount: number;
+
+  @ApiPropertyOptional({
+    description: 'Optional description for this split line',
+    type: String,
+    example: 'Office supplies',
+  })
+  @IsOptional()
+  @IsString()
+  description?: string;
+}
 
 export class CreateBankTransactionDto {
   @ApiProperty({
@@ -47,11 +84,12 @@ export class CreateBankTransactionDto {
   @IsString()
   transactionType: string;
 
-  @ApiProperty({
+  @ApiPropertyOptional({
     description: 'Description of the bank transaction',
     type: String,
     example: 'Monthly rent payment',
   })
+  @IsOptional()
   @IsString()
   description: string;
 
@@ -84,15 +122,27 @@ export class CreateBankTransactionDto {
   @IsOptional()
   currencyCode: string;
 
-  @ApiProperty({
+  @ApiPropertyOptional({
     description: 'ID of the credit account associated with this transaction',
     type: Number,
     example: 1001,
   })
+  @ValidateIf((o) => !o.entries?.length)
   @IsNotEmpty()
   @ToNumber()
   @IsInt()
   creditAccountId: number;
+
+  @ApiPropertyOptional({
+    description:
+      'Optional split lines distributing the transaction across multiple category accounts',
+    type: [CreateBankTransactionEntryDto],
+  })
+  @IsOptional()
+  @IsArray()
+  @ValidateNested({ each: true })
+  @Type(() => CreateBankTransactionEntryDto)
+  entries?: CreateBankTransactionEntryDto[];
 
   @ApiProperty({
     description: 'ID of the cashflow account associated with this transaction',

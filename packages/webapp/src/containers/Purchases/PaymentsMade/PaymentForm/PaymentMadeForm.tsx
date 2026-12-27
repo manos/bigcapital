@@ -5,7 +5,7 @@ import * as FF from 'fp-ts/function';
 import { defaultTo } from 'lodash';
 import React, { useMemo } from 'react';
 import intl from 'react-intl-universal';
-import { useHistory } from 'react-router-dom';
+import { useHistory, useLocation } from 'react-router-dom';
 import { PaymentMadeDialogs } from './PaymentMadeDialogs';
 import { PaymentMadeFloatingActions } from './PaymentMadeFloatingActions';
 import { PaymentMadeFooter } from './PaymentMadeFooter';
@@ -36,7 +36,11 @@ import { AppToaster, Box } from '@/components';
 import { PageForm } from '@/components/PageForm';
 import { withDialogActions } from '@/containers/Dialog/withDialogActions';
 import { useCurrentOrganizationBaseCurrency } from '@/hooks/query';
-import { orderingLinesIndexes } from '@/utils';
+import {
+  navigateAfterSave,
+  orderingLinesIndexes,
+  type ReturnToLocationState,
+} from '@/utils';
 
 type WithDialogActionsProps = {
   openDialog: (name: string, payload?: Record<string, unknown>) => void;
@@ -51,6 +55,7 @@ function PaymentMadeFormInner({ openDialog }: PaymentMadeFormRootProps) {
   const baseCurrency = useCurrentOrganizationBaseCurrency();
 
   const history = useHistory();
+  const location = useLocation<ReturnToLocationState | undefined>();
 
   // Payment made form context.
   const {
@@ -132,7 +137,8 @@ function PaymentMadeFormInner({ openDialog }: PaymentMadeFormRootProps) {
       });
       setSubmitting(false);
 
-      submitPayload.redirect && history.push('/payments-made');
+      submitPayload.redirect &&
+        navigateAfterSave(history, location, '/payments-made');
       submitPayload.resetForm && resetForm();
     };
 

@@ -6,6 +6,7 @@ import {
 } from './_utils';
 import { TenantModelProxy } from '@/modules/System/models/TenantBaseModel';
 import { AccountingBasis } from '@/common/types/AccountingBasis';
+import { Account } from '@/modules/Accounts/models/Account.model';
 import { AccountTransaction } from '@/modules/Accounts/models/AccountTransaction.model';
 import { UncategorizedBankTransaction } from '../../models/UncategorizedBankTransaction';
 import { MatchedBankTransaction } from '@/modules/BankingMatching/models/MatchedBankTransaction';
@@ -20,13 +21,18 @@ export class GetBankAccountTransactionsRepository {
   public matchedBankTransactionsMapByRef: Map<string, any>;
   public pagination: any;
   public openingBalance: any;
+  public accountNormal: string = 'debit';
 
   /**
+   * @param {TenantModelProxy<typeof Account>} accountModel - Account model.
    * @param {TenantModelProxy<typeof AccountTransaction>} accountTransactionModel - Account transaction model.
    * @param {TenantModelProxy<typeof UncategorizedBankTransaction>} uncategorizedBankTransactionModel - Uncategorized transaction model
    * @param {TenantModelProxy<typeof MatchedBankTransaction>} matchedBankTransactionModel - Matched bank transaction model.
    */
   constructor(
+    @Inject(Account.name)
+    private readonly accountModel: TenantModelProxy<typeof Account>,
+
     @Inject(AccountTransaction.name)
     private readonly accountTransactionModel: TenantModelProxy<
       typeof AccountTransaction
@@ -51,10 +57,23 @@ export class GetBankAccountTransactionsRepository {
    * Async initalize the resources.
    */
   async asyncInit() {
+    await this.initAccountNormal();
     await this.initCashflowAccountTransactions();
     await this.initCashflowAccountOpeningBalance();
     await this.initCategorizedTransactions();
     await this.initMatchedTransactions();
+  }
+
+  /**
+   * Loads the account's normal balance side ('debit' or 'credit').
+   */
+  async initAccountNormal(): Promise<void> {
+    const account = await this.accountModel()
+      .query()
+      .select('accountNormal')
+      .findById(this.query.accountId);
+
+    this.accountNormal = account?.accountNormal || 'debit';
   }
 
   /**
@@ -111,7 +130,10 @@ export class GetBankAccountTransactionsRepository {
       .from(openingBalancesSubquery.as('T'))
       .first();
 
-    const openingBalance = openingBalances.debit - openingBalances.credit;
+    const debit = Number(openingBalances?.debit ?? 0);
+    const credit = Number(openingBalances?.credit ?? 0);
+    const openingBalance =
+      this.accountNormal === 'credit' ? credit - debit : debit - credit;
 
     this.openingBalance = openingBalance;
   }

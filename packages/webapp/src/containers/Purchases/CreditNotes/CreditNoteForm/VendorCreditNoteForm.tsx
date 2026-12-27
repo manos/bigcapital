@@ -4,7 +4,7 @@ import { Formik, Form, FormikHelpers } from 'formik';
 import { isEmpty } from 'lodash';
 import React from 'react';
 import intl from 'react-intl-universal';
-import { useHistory } from 'react-router-dom';
+import { useHistory, useLocation } from 'react-router-dom';
 import {
   defaultVendorCredit,
   filterNonZeroEntries,
@@ -26,7 +26,12 @@ import { VendorCreditNoteItemsEntriesEditor } from './VendorCreditNoteItemsEntri
 import { AppToaster, Box } from '@/components';
 import { PageForm } from '@/components/PageForm';
 import { useCurrentOrganizationBaseCurrency } from '@/hooks/query';
-import { safeSumBy, transactionNumber } from '@/utils';
+import {
+  navigateAfterSave,
+  safeSumBy,
+  transactionNumber,
+  type ReturnToLocationState,
+} from '@/utils';
 
 interface VendorCreditNoteFormInnerProps {}
 
@@ -37,6 +42,7 @@ function VendorCreditNoteFormInner({}: VendorCreditNoteFormInnerProps) {
   const baseCurrency = useCurrentOrganizationBaseCurrency();
 
   const history = useHistory();
+  const location = useLocation<ReturnToLocationState | undefined>();
 
   // Vendor Credit note form context.
   const {
@@ -113,7 +119,7 @@ function VendorCreditNoteFormInner({}: VendorCreditNoteFormInnerProps) {
       setSubmitting(false);
 
       if (submitPayload?.redirect) {
-        history.push('/vendor-credits');
+        navigateAfterSave(history, location, '/vendor-credits');
       }
       if (submitPayload?.resetForm) {
         resetForm();

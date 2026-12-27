@@ -11,19 +11,21 @@ import {
 import classNames from 'classnames';
 import { useFormikContext } from 'formik';
 import React from 'react';
-import { useHistory } from 'react-router-dom';
+import { useHistory, useLocation } from 'react-router-dom';
 import { useBillFormContext } from './BillFormProvider';
 import type { BillFormValues } from './utils';
 import { Group, FormattedMessage as T } from '@/components';
 import { If, Icon } from '@/components';
 import { PageForm } from '@/components/PageForm';
 import { CLASSES } from '@/constants/classes';
+import { navigateBackOrTo, type ReturnToLocationState } from '@/utils';
 
 /**
  * Bill floating actions bar.
  */
 export function BillFloatingActions() {
   const history = useHistory();
+  const location = useLocation<ReturnToLocationState | undefined>();
 
   // Formik context.
   const { resetForm, submitForm, isSubmitting } =
@@ -74,7 +76,7 @@ export function BillFloatingActions() {
 
   // Handle cancel button click.
   const handleCancelBtnClick = (_event: React.MouseEvent) => {
-    history.goBack();
+    navigateBackOrTo(history, location);
   };
 
   const handleClearBtnClick = (_event: React.MouseEvent) => {

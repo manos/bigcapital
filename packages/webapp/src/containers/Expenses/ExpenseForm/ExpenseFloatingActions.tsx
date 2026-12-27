@@ -10,17 +10,19 @@ import {
 } from '@blueprintjs/core';
 import { useFormikContext } from 'formik';
 import React from 'react';
-import { useHistory } from 'react-router-dom';
+import { useHistory, useLocation } from 'react-router-dom';
 import { useExpenseFormContext } from './ExpenseFormPageProvider';
 import type { ExpenseFormValues } from './types';
 import { FormattedMessage as T, PageForm, Group } from '@/components';
 import { Icon, If } from '@/components';
+import { navigateBackOrTo, type ReturnToLocationState } from '@/utils';
 
 /**
  * Expense form floating actions.
  */
 export function ExpenseFloatingFooter() {
   const history = useHistory();
+  const location = useLocation<ReturnToLocationState | undefined>();
 
   const { isSubmitting, submitForm, resetForm } =
     useFormikContext<ExpenseFormValues>();
@@ -62,7 +64,7 @@ export function ExpenseFloatingFooter() {
   };
 
   const handleCancelBtnClick = (_event: React.MouseEvent) => {
-    history.goBack();
+    navigateBackOrTo(history, location);
   };
 
   const handleClearBtnClick = (_event: React.MouseEvent) => {

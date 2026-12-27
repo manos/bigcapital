@@ -10,17 +10,19 @@ import {
 } from '@blueprintjs/core';
 import { useFormikContext } from 'formik';
 import React from 'react';
-import { useHistory } from 'react-router-dom';
+import { useHistory, useLocation } from 'react-router-dom';
 import { useVendorCreditNoteFormContext } from './VendorCreditNoteFormProvider';
 import type { VendorCreditFormValues } from './utils';
 import { If, Icon, FormattedMessage as T } from '@/components';
 import { PageForm } from '@/components/PageForm';
+import { navigateBackOrTo, type ReturnToLocationState } from '@/utils';
 
 /**
  * Purchases Credit note floating actions.
  */
 export function VendorCreditNoteFloatingActions() {
   const history = useHistory();
+  const location = useLocation<ReturnToLocationState | undefined>();
 
   // Formik context.
   const { resetForm, submitForm, isSubmitting } =
@@ -74,7 +76,7 @@ export function VendorCreditNoteFloatingActions() {
 
   // Handle cancel button click.
   const handleCancelBtnClick = (event: React.MouseEvent<HTMLElement>) => {
-    history.goBack();
+    navigateBackOrTo(history, location);
   };
 
   // Handle the clear button click.

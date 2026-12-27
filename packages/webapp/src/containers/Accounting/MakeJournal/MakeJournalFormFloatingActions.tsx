@@ -11,18 +11,20 @@ import {
 import classNames from 'classnames';
 import { useFormikContext } from 'formik';
 import React from 'react';
-import { useHistory } from 'react-router-dom';
+import { useHistory, useLocation } from 'react-router-dom';
 import { useMakeJournalFormContext } from './MakeJournalProvider';
 import type { MakeJournalFormValues } from './utils';
 import { Icon, If, FormattedMessage as T } from '@/components';
 import { PageForm } from '@/components/PageForm';
 import { CLASSES } from '@/constants/classes';
+import { navigateBackOrTo, type ReturnToLocationState } from '@/utils';
 
 /**
  * Make Journal floating actions bar.
  */
 export function MakeJournalFloatingAction() {
   const history = useHistory();
+  const location = useLocation<ReturnToLocationState | undefined>();
 
   // Formik context.
   const { submitForm, resetForm, isSubmitting } =
@@ -69,7 +71,7 @@ export function MakeJournalFloatingAction() {
 
   // Handle cancel button click.
   const handleCancelBtnClick = () => {
-    history.goBack();
+    navigateBackOrTo(history, location);
   };
 
   // Handle clear button click.

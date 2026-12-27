@@ -5,7 +5,7 @@ import { Formik, Form, type FormikHelpers } from 'formik';
 import { sumBy, round, isEmpty } from 'lodash';
 import { useMemo } from 'react';
 import intl from 'react-intl-universal';
-import { useHistory } from 'react-router-dom';
+import { useHistory, useLocation } from 'react-router-dom';
 import { JournalSyncIncrementSettingsToForm } from './components';
 import {
   CreateJournalSchema,
@@ -32,13 +32,18 @@ import { AppToaster } from '@/components';
 import { PageForm } from '@/components/PageForm';
 import { CLASSES } from '@/constants/classes';
 import { useCurrentOrganizationBaseCurrency } from '@/hooks/query';
-import { transactionNumber } from '@/utils';
+import {
+  navigateAfterSave,
+  transactionNumber,
+  type ReturnToLocationState,
+} from '@/utils';
 
 /**
  * Journal entries form.
  */
 function MakeJournalEntriesFormInner() {
   const baseCurrency = useCurrentOrganizationBaseCurrency();
+  const location = useLocation<ReturnToLocationState | undefined>();
 
   // Journal form context.
   const {
@@ -159,7 +164,7 @@ function MakeJournalEntriesFormInner() {
       setSubmitting(false);
 
       if (submitPayload.redirect) {
-        history.push('/manual-journals');
+        navigateAfterSave(history, location, '/manual-journals');
       }
       if (submitPayload.resetForm) {
         resetForm();

@@ -1,0 +1,84 @@
+.splitSection {
+  margin-bottom: 14px;
+}
+
+.splitToggle {
+  margin-bottom: 10px;
+}
+
+.linesContainer {
+  border: 1px solid var(--color-border, #e1e8ed);
+  border-radius: 4px;
+  padding: 10px 12px;
+  background: var(--color-surface-subtle, rgba(0, 0, 0, 0.02));
+}
+
+.linesHeader,
+.lineRow {
+  display: grid;
+  grid-template-columns: minmax(170px, 1.4fr) minmax(105px, 0.9fr) minmax(140px, 1.2fr) 32px;
+  gap: 8px;
+  align-items: center;
+}
+
+.linesHeader {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--color-text-muted, #5c7080);
+  margin-bottom: 6px;
+}
+
+.lineRow {
+  margin-bottom: 8px;
+
+  :global(.bp6-form-group) {
+    margin-bottom: 0;
+  }
+}
+
+.linesFooter {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px solid var(--color-border, #e1e8ed);
+}
+
+.summaryBar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px;
+  font-size: 12px;
+}
+
+.summaryItem {
+  display: inline-flex;
+  gap: 4px;
+  align-items: baseline;
+}
+
+.summaryLabel {
+  color: var(--color-text-muted, #5c7080);
+}
+
+.summaryValue {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.summaryMismatch {
+  color: var(--color-danger, #db3737);
+}
+
+.summaryBalanced {
+  color: var(--color-success, #0f9960);
+}
+
+.validationError {
+  margin-top: 6px;
+  font-size: 12px;
+  color: var(--color-danger, #db3737);
+}

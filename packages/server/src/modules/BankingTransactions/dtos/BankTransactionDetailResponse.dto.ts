@@ -31,6 +31,29 @@ class BankTransactionDetailEntryDto {
   contact?: BankTransactionDetailContactDto | null;
 }
 
+class BankTransactionDetailLineDto {
+  @ApiProperty({ example: 1 })
+  id: number;
+
+  @ApiProperty({ example: 5 })
+  cashflowAccountId: number;
+
+  @ApiProperty({ example: 6 })
+  creditAccountId: number;
+
+  @ApiProperty({ example: 500 })
+  amount: number;
+
+  @ApiProperty({ example: 'Line note', required: false, nullable: true })
+  description?: string | null;
+
+  @ApiProperty({ example: 1 })
+  index: number;
+
+  @ApiProperty({ type: () => AccountResponseDto, required: false })
+  creditAccount?: AccountResponseDto;
+}
+
 export class BankTransactionDetailResponseDto {
   @ApiProperty({ example: 1 })
   id: number;
@@ -101,4 +124,7 @@ export class BankTransactionDetailResponseDto {
 
   @ApiProperty({ type: [BankTransactionDetailEntryDto] })
   transactions: BankTransactionDetailEntryDto[];
+
+  @ApiProperty({ type: [BankTransactionDetailLineDto], required: false })
+  entries?: BankTransactionDetailLineDto[];
 }

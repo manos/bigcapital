@@ -1,3 +1,5 @@
+import type { SplitEntryFormItem } from '../SplitEntriesSection';
+
 /**
  * Shared form values shape for the MoneyOutDialog form. All consumers
  * (Form, FormDialog, ExchangeRateField, ContentFields, TransactionTypeFields,
@@ -21,4 +23,6 @@ export interface MoneyOutFormValues {
   branchId: string | number;
   publish: string | boolean;
   exchangeRate: number;
+  isSplit?: boolean;
+  entries?: SplitEntryFormItem[];
 }

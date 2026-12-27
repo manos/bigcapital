@@ -2,7 +2,9 @@ import { Intent, Button, Classes } from '@blueprintjs/core';
 import { useFormikContext } from 'formik';
 import * as FF from 'fp-ts/function';
 import React from 'react';
+import { isSplitCashflowInvalid } from '../SplitEntriesSection';
 import { useMoneyInDailogContext } from './MoneyInDialogProvider';
+import type { MoneyInFormValues } from './types';
 import type { WithDialogActionsProps } from '@/containers/Dialog/withDialogActions';
 import { FormattedMessage as T } from '@/components';
 import { withDialogActions } from '@/containers/Dialog/withDialogActions';
@@ -16,9 +18,11 @@ interface MoneyInFloatingActionsInnerProps
 function MoneyInFloatingActionsInner({
   closeDialog,
 }: MoneyInFloatingActionsInnerProps) {
-  const { isSubmitting, submitForm } = useFormikContext();
+  const { isSubmitting, submitForm, values } =
+    useFormikContext<MoneyInFormValues>();
   const { dialogName, setSubmitPayload, submitPayload } =
     useMoneyInDailogContext();
+  const splitInvalid = isSplitCashflowInvalid(values);
 
   // handle submit as draft button click.
   const handleSubmitDraftBtnClick = (_event: React.MouseEvent) => {
@@ -47,7 +51,7 @@ function MoneyInFloatingActionsInner({
 
         <Button
           intent={Intent.PRIMARY}
-          disabled={isSubmitting}
+          disabled={isSubmitting || splitInvalid}
           loading={isSubmitting && submitPayload.publish}
           style={{ minWidth: '75px' }}
           type="submit"

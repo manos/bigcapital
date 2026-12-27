@@ -32,6 +32,7 @@ import { useApiFetcher } from '../../useRequest';
 import { usePdfDocument } from '../../useRequestPdf';
 import { accountsKeys } from '../accounts/query-keys';
 import { mailDraftQueryOptions } from '../base';
+import { cashflowAccountsKeys } from '../cashflow-accounts/query-keys';
 import { creditNotesKeys } from '../credit-note/query-keys';
 import { customersKeys } from '../customers/query-keys';
 import { estimatesKeys } from '../estimates/query-keys';
@@ -67,6 +68,13 @@ function commonInvalidateQueries(
     queryKey: financialReportsKeys.transactionsByReference().slice(0, 1),
   });
   queryClient.invalidateQueries({ queryKey: accountsKeys.all() });
+  queryClient.invalidateQueries({ queryKey: cashflowAccountsKeys.all() });
+  queryClient.invalidateQueries({
+    queryKey: cashflowAccountsKeys.transactions().slice(0, 1),
+  });
+  queryClient.invalidateQueries({
+    queryKey: cashflowAccountsKeys.transactionsInfinity().slice(0, 1),
+  });
   queryClient.invalidateQueries({
     queryKey: creditNotesKeys.reconcile(null).slice(0, 1),
   });

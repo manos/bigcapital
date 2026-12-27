@@ -10,7 +10,7 @@ import {
 } from '@blueprintjs/core';
 import { useFormikContext } from 'formik';
 import React from 'react';
-import { useHistory } from 'react-router-dom';
+import { useHistory, useLocation } from 'react-router-dom';
 import { useInvoiceFormContext } from './InvoiceFormProvider';
 import { useInvoiceFormBrandingTemplatesOptions } from './utils';
 import type { InvoiceFormValues } from './utils';
@@ -24,12 +24,14 @@ import {
 import { useDrawerActions } from '@/hooks/state';
 import { useIsDarkMode } from '@/hooks/useDarkMode';
 import { MoreIcon } from '@/icons/More';
+import { navigateBackOrTo, type ReturnToLocationState } from '@/utils';
 
 /**
  * Invoice floating actions bar.
  */
 export function InvoiceFloatingActions() {
   const history = useHistory();
+  const location = useLocation<ReturnToLocationState | undefined>();
   const isDarkMode = useIsDarkMode();
   const { openDrawer } = useDrawerActions();
 
@@ -78,7 +80,7 @@ export function InvoiceFloatingActions() {
 
   // Handle cancel button click.
   const handleCancelBtnClick = () => {
-    history.goBack();
+    navigateBackOrTo(history, location);
   };
 
   // Handle clear button click.

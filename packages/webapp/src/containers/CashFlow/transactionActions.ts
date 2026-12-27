@@ -9,6 +9,16 @@ const transactionErrors: Record<string, string> = {
   CANNOT_DELETE_TRANSACTION_CONVERTED_FROM_UNCATEGORIZED:
     'cash_flow_transaction.delete.categorized',
   CANNOT_DELETE_TRANSACTION_MATCHED: 'cash_flow_transaction.delete.matched',
+  SPLIT_ENTRIES_MIN_TWO: 'cash_flow_transaction.split_min_lines_error',
+  SPLIT_ENTRY_AMOUNT_INVALID:
+    'cash_flow_transaction.split_entry_amount_invalid',
+  SPLIT_ENTRIES_SUM_MISMATCH: 'cash_flow_transaction.split_remaining_error',
+  SPLIT_ENTRY_SAME_AS_CASHFLOW_ACCOUNT:
+    'cash_flow_transaction.split_same_account_error',
+  CREDIT_ACCOUNTS_HAS_INVALID_TYPE:
+    'cash_flow_transaction.credit_account_invalid_type',
+  CASHFLOW_ACCOUNTS_HAS_INVALID_TYPE:
+    'cash_flow_transaction.cashflow_account_invalid_type',
 };
 
 /** Explains why a bank transaction could not be changed from the list or drawer. */

@@ -5,6 +5,8 @@ import moment from 'moment';
 import React from 'react';
 import intl from 'react-intl-universal';
 import '@/style/pages/CashFlow/CashflowTransactionForm.scss';
+import { isSplitRowBlank } from '../SplitEntriesSection';
+import { showBankTransactionError } from '../transactionActions';
 import { useMoneyOutDialogContext } from './MoneyOutDialogProvider';
 import { CreateMoneyOutSchema } from './MoneyOutForm.schema';
 import { MoneyOutFormContent } from './MoneyOutFormContent';
@@ -33,6 +35,8 @@ const defaultInitialValues: MoneyOutFormValues = {
   branchId: '',
   publish: '',
   exchangeRate: 1,
+  isSplit: false,
+  entries: [],
 };
 
 const toNumber = (v: string | number | undefined): number | undefined =>
@@ -42,20 +46,43 @@ const toNumber = (v: string | number | undefined): number | undefined =>
       ? v
       : Number(v) || undefined;
 
+type CreateSplitCashflowTransactionBody = CreateCashflowTransactionBody & {
+  entries?: Array<{
+    creditAccountId: number;
+    amount: number;
+    description?: string;
+  }>;
+};
+
 const transformToRequestBody = (
   values: MoneyOutFormValues,
-): CreateCashflowTransactionBody => ({
-  date: values.date,
-  amount: toNumber(values.amount) ?? 0,
-  transactionType: values.transactionType,
-  referenceNo: values.referenceNo,
-  description: values.description,
-  exchangeRate: toNumber(values.exchangeRate) ?? 1,
-  creditAccountId: toNumber(values.creditAccountId) ?? 0,
-  cashflowAccountId: toNumber(values.cashflowAccountId) ?? 0,
-  branchId: toNumber(values.branchId),
-  publish: true,
-});
+): CreateSplitCashflowTransactionBody => {
+  const entries = values.isSplit
+    ? (values.entries ?? [])
+        .filter((entry) => !isSplitRowBlank(entry))
+        .map((entry) => ({
+          creditAccountId: toNumber(entry.creditAccountId) ?? 0,
+          amount: toNumber(entry.amount) ?? 0,
+          ...(entry.description ? { description: entry.description } : {}),
+        }))
+    : undefined;
+
+  return {
+    date: values.date,
+    amount: toNumber(values.amount) ?? 0,
+    transactionType: values.transactionType,
+    referenceNo: values.referenceNo,
+    description: values.description,
+    exchangeRate: toNumber(values.exchangeRate) ?? 1,
+    creditAccountId: values.isSplit
+      ? (entries?.[0]?.creditAccountId ?? 0)
+      : (toNumber(values.creditAccountId) ?? 0),
+    cashflowAccountId: toNumber(values.cashflowAccountId) ?? 0,
+    branchId: toNumber(values.branchId),
+    publish: true,
+    ...(entries ? { entries } : {}),
+  };
+};
 
 function MoneyOutFormInner({
   // #withDialogActions
@@ -115,6 +142,7 @@ function MoneyOutFormInner({
           intent: Intent.SUCCESS,
         });
       })
+      .catch(showBankTransactionError)
       .finally(() => {
         setSubmitting(false);
       });
