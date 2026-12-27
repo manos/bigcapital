@@ -44,6 +44,17 @@ export const withEstimateMailReceiptPreviewProps = <
       subtotal: estimateMailState?.subtotalFormatted,
       discount: estimateMailState?.discountAmountFormatted,
       adjustment: estimateMailState?.adjustmentFormatted,
+      taxes: (
+        estimateMailState as
+          | (typeof estimateMailState & {
+              taxes?: Array<{
+                name: string;
+                taxRate: number;
+                taxRateAmountFormatted: string;
+              }>;
+            })
+          | undefined
+      )?.taxes,
       items,
       message,
     };

@@ -196,7 +196,9 @@ export const defaultEstimatePdfBrandingAttributes = {
   lineItemLabel: 'Item',
   lineQuantityLabel: 'Qty',
   lineRateLabel: 'Rate',
+  lineTaxRateLabel: 'Tax',
   lineTotalLabel: 'Total',
+  showLineTax: false,
 
   total: '$1000.00',
   totalLabel: 'Total',
@@ -205,6 +207,8 @@ export const defaultEstimatePdfBrandingAttributes = {
   subtotal: '1000/00',
   subtotalLabel: 'Subtotal',
   showSubtotal: true,
+
+  showTaxes: true,
 
   showCustomerNote: true,
   customerNote:
@@ -225,6 +229,10 @@ export const defaultEstimatePdfBrandingAttributes = {
       total: '$1000.00',
     },
   ],
+  taxes: [
+    { label: 'Sample Tax1 (4.70%)', amount: '11.75' },
+    { label: 'Sample Tax2 (7.00%)', amount: '21.74' },
+  ],
   showEstimateNumber: true,
   estimateNumberLabel: 'Estimate Number',
   estimateNumebr: '346D3D40-0001',
@@ -243,7 +251,13 @@ interface EstimatePdfBrandingLineItem {
   description: string;
   rate: string;
   quantity: string;
+  taxRate?: string;
   total: string;
+}
+
+interface EstimatePdfBrandingTaxItem {
+  label: string;
+  amount: string;
 }
 
 export interface EstimatePdfBrandingAttributes {
@@ -266,7 +280,9 @@ export interface EstimatePdfBrandingAttributes {
   lineItemLabel: string;
   lineQuantityLabel: string;
   lineRateLabel: string;
+  lineTaxRateLabel?: string;
   lineTotalLabel: string;
+  showLineTax?: boolean;
 
   total: string;
   totalLabel: string;
@@ -275,6 +291,9 @@ export interface EstimatePdfBrandingAttributes {
   subtotal: string;
   subtotalLabel: string;
   showSubtotal: boolean;
+
+  showTaxes?: boolean;
+  taxes?: EstimatePdfBrandingTaxItem[];
 
   discount?: string;
   discountLabel?: string;

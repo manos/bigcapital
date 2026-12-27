@@ -7,7 +7,10 @@ import { AttachmentLinkDTO } from '@/modules/Attachments/Attachments.types';
 import { IDynamicListFilter } from '@/modules/DynamicListing/DynamicFilter/DynamicFilter.types';
 import { CommonMailOptionsDTO } from '@/modules/MailNotification/MailNotification.types';
 import { CommonMailOptions } from '@/modules/MailNotification/MailNotification.types';
-import { EditSaleEstimateDto } from '../dtos/SaleEstimate.dto';
+import {
+  CreateSaleEstimateDto,
+  EditSaleEstimateDto,
+} from '../dtos/SaleEstimate.dto';
 
 export const SendSaleEstimateMailQueue = 'SendSaleEstimateMailQueue';
 export const SendSaleEstimateMailJob = 'SendSaleEstimateMailProcess';
@@ -18,6 +21,7 @@ export interface ISaleEstimateDTO {
   estimateDate?: Date;
   reference?: string;
   estimateNumber?: string;
+  isInclusiveTax?: boolean;
   entries: IItemEntryDTO[];
   note: string;
   termsConditions: string;
@@ -42,7 +46,7 @@ export interface ISaleEstimateCreatedPayload {
 }
 
 export interface ISaleEstimateCreatingPayload {
-  estimateDTO: ISaleEstimateDTO;
+  estimateDTO: CreateSaleEstimateDto;
   trx: Knex.Transaction;
 }
 

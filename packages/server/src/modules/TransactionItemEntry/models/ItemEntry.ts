@@ -156,6 +156,9 @@ export class ItemEntry extends BaseModel {
    * @returns {number}
    */
   get taxAmount() {
+    if (!this.taxRate) {
+      return 0;
+    }
     return this.isInclusiveTax
       ? getInclusiveTaxAmount(this.amount, this.taxRate)
       : getExlusiveTaxAmount(this.amount, this.taxRate);

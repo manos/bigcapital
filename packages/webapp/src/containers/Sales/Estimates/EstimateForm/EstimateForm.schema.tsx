@@ -2,6 +2,7 @@ import moment from 'moment';
 import intl from 'react-intl-universal';
 import * as Yup from 'yup';
 import { DATATYPES_LENGTH } from '@/constants/dataTypes';
+import { TaxType } from '@/interfaces/TaxRates';
 import { isBlank } from '@/utils';
 
 const Schema = Yup.object().shape({
@@ -31,6 +32,10 @@ const Schema = Yup.object().shape({
     .max(DATATYPES_LENGTH.TEXT)
     .label(intl.get('note')),
   delivered: Yup.boolean(),
+  inclusiveExclusiveTax: Yup.string().oneOf([
+    TaxType.Inclusive,
+    TaxType.Exclusive,
+  ]),
   branchId: Yup.string(),
   warehouseId: Yup.string(),
   exchangeRate: Yup.number(),

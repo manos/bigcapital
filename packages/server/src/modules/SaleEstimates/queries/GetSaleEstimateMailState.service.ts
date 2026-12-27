@@ -27,6 +27,8 @@ export class GetSaleEstimateMailStateService {
       .findById(saleEstimateId)
       .withGraphFetched('customer')
       .withGraphFetched('entries.item')
+      .withGraphFetched('entries.tax')
+      .withGraphFetched('taxes.taxRate')
       .withGraphFetched('pdfTemplate')
       .throwIfNotFound();
 

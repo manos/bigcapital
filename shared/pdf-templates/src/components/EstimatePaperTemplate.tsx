@@ -18,6 +18,11 @@ import {
 } from './PaperTemplate';
 import { theme } from '../constants';
 
+interface EstimateTaxLine {
+  label: string;
+  amount: string;
+}
+
 export interface EstimatePaperTemplateProps extends PaperTemplateProps {
   // # Company
   showCompanyLogo?: boolean;
@@ -69,6 +74,10 @@ export interface EstimatePaperTemplateProps extends PaperTemplateProps {
   showSubtotal?: boolean;
   subtotalLabel?: string;
 
+  // # Taxes
+  showTaxes?: boolean;
+  taxes?: Array<EstimateTaxLine>;
+
   // # Statements
   showCustomerNote?: boolean;
   customerNote?: string;
@@ -84,6 +93,7 @@ export interface EstimatePaperTemplateProps extends PaperTemplateProps {
     description: string;
     rate: string;
     quantity: string;
+    taxRate?: string;
     total: string;
   }>;
 
@@ -91,7 +101,9 @@ export interface EstimatePaperTemplateProps extends PaperTemplateProps {
   lineItemLabel?: string;
   lineQuantityLabel?: string;
   lineRateLabel?: string;
+  lineTaxRateLabel?: string;
   lineTotalLabel?: string;
+  showLineTax?: boolean;
 
   // # Line Discount
   lineDiscountLabel?: string;
@@ -135,6 +147,13 @@ export function EstimatePaperTemplate({
   showAdjustment = true,
   adjustmentLabel = 'Adjustment',
 
+  // # Taxes
+  showTaxes = true,
+  taxes = [
+    { label: 'Sample Tax1 (4.70%)', amount: '11.75' },
+    { label: 'Sample Tax2 (7.00%)', amount: '21.74' },
+  ],
+
   // # Customer Note
   showCustomerNote = true,
   customerNote = DefaultPdfTemplateStatement,
@@ -174,13 +193,18 @@ export function EstimatePaperTemplate({
   lineItemLabel = 'Item',
   lineQuantityLabel = 'Qty',
   lineRateLabel = 'Rate',
+  lineTaxRateLabel = 'Tax',
   lineTotalLabel = 'Total',
+  showLineTax,
 
   // # Line Discount
   lineDiscountLabel = 'Discount',
   showLineDiscount = false,
   ...props
 }: EstimatePaperTemplateProps) {
+  const hasLineTax =
+    showLineTax ??
+    lines.some((line) => line.taxRate != null && line.taxRate !== '');
   return (
     <PaperTemplate
       primaryColor={primaryColor}
@@ -251,6 +275,12 @@ export function EstimatePaperTemplate({
               { label: lineQuantityLabel, accessor: 'quantity' },
               { label: lineRateLabel, accessor: 'rate', align: 'right' },
               {
+                label: lineTaxRateLabel,
+                accessor: 'taxRate',
+                align: 'right',
+                visible: hasLineTax,
+              },
+              {
                 label: lineDiscountLabel,
                 accessor: 'discount',
                 align: 'right',
@@ -281,6 +311,14 @@ export function EstimatePaperTemplate({
                 amount={adjustment}
               />
             )}
+            {showTaxes &&
+              taxes.map((tax, index) => (
+                <PaperTemplate.TotalLine
+                  key={index}
+                  label={tax.label}
+                  amount={tax.amount}
+                />
+              ))}
             {showTotal && (
               <PaperTemplate.TotalLine
                 label={totalLabel}

@@ -1,6 +1,7 @@
 import React from 'react';
 import styled from 'styled-components';
 import { useEstimateDetailDrawerContext } from './EstimateDetailDrawerProvider';
+import type { SaleEstimate } from '@bigcapital/sdk-ts';
 import {
   T,
   TotalLines,
@@ -8,6 +9,16 @@ import {
   TotalLineBorderStyle,
   TotalLineTextStyle,
 } from '@/components';
+
+type EstimateWithTaxes = SaleEstimate & {
+  isInclusiveTax?: boolean;
+  taxes?: Array<{
+    id: number;
+    name: string;
+    taxRate: number;
+    taxRateAmountFormatted: string;
+  }>;
+};
 
 /**
  * Estimate details panel footer content.
@@ -19,11 +30,19 @@ export function EstimateDetailTableFooter() {
     return null;
   }
 
+  const estimateWithTaxes = estimate as EstimateWithTaxes;
+
   return (
     <EstimateDetailsFooterRoot>
       <EstimateTotalLines labelColWidth={'180px'} amountColWidth={'180px'}>
         <TotalLine
-          title={<T id={'estimate.details.subtotal'} />}
+          title={
+            estimateWithTaxes.isInclusiveTax ? (
+              <T id={'estimate.details.subtotal_tax_inclusive'} />
+            ) : (
+              <T id={'estimate.details.subtotal'} />
+            )
+          }
           value={estimate.formattedSubtotal}
           borderStyle={TotalLineBorderStyle.SingleDark}
         />
@@ -45,6 +64,14 @@ export function EstimateDetailTableFooter() {
             textStyle={TotalLineTextStyle.Regular}
           />
         )}
+        {(estimateWithTaxes.taxes ?? []).map((taxRate) => (
+          <TotalLine
+            key={taxRate.id}
+            title={`${taxRate.name} [${Number(taxRate.taxRate)}%]`}
+            value={taxRate.taxRateAmountFormatted}
+            textStyle={TotalLineTextStyle.Regular}
+          />
+        ))}
         <TotalLine
           title={<T id={'estimate.details.total'} />}
           value={estimate.totalFormatted}

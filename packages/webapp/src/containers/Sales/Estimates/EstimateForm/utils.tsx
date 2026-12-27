@@ -1,6 +1,6 @@
 import { useFormikContext } from 'formik';
 import * as FF from 'fp-ts/function';
-import { omit, first } from 'lodash';
+import { omit, first, sumBy } from 'lodash';
 import moment from 'moment';
 import React, { useMemo } from 'react';
 import intl from 'react-intl-universal';
@@ -16,8 +16,12 @@ import {
   ensureEntriesHaveEmptyLine,
   getEntriesTotal,
   isItemOrDescriptionEntry,
+  aggregateItemEntriesTaxRates,
+  assignEntriesTaxAmount,
+  type AggregatedItemEntryTaxRate,
 } from '@/containers/Entries/utils';
 import { useCurrentOrganizationBaseCurrency } from '@/hooks/query';
+import { TaxType } from '@/interfaces/TaxRates';
 import {
   defaultFastFieldShouldUpdate,
   repeatValue,
@@ -37,6 +41,9 @@ export type EstimateEntry = {
   description: string;
   amount: string | number;
   sellAccountId: string | number;
+  taxRateId: string | number;
+  taxRate: string | number;
+  taxAmount: string | number;
 };
 
 export type EstimateFormValues = {
@@ -46,6 +53,7 @@ export type EstimateFormValues = {
   estimateNumber: string;
   estimateNumberManually: string;
   delivered: boolean | '';
+  inclusiveExclusiveTax: TaxType;
   reference: string;
   note: string;
   termsConditions: string;
@@ -61,6 +69,10 @@ export type EstimateFormValues = {
   adjustment: string;
 };
 
+type SaleEstimateWithTaxes = SaleEstimate & {
+  isInclusiveTax?: boolean;
+};
+
 export const defaultEstimateEntry: EstimateEntry = {
   index: 0,
   itemId: '',
@@ -70,6 +82,9 @@ export const defaultEstimateEntry: EstimateEntry = {
   description: '',
   amount: '',
   sellAccountId: '',
+  taxRateId: '',
+  taxRate: '',
+  taxAmount: '',
 };
 
 const defaultEstimateEntryReq = {
@@ -80,6 +95,7 @@ const defaultEstimateEntryReq = {
   quantity: '',
   description: '',
   sellAccountId: '',
+  taxRateId: '',
 };
 
 export const defaultEstimate: EstimateFormValues = {
@@ -90,6 +106,7 @@ export const defaultEstimate: EstimateFormValues = {
   // Holds the estimate number that entered manually only.
   estimateNumberManually: '',
   delivered: '',
+  inclusiveExclusiveTax: TaxType.Inclusive,
   reference: '',
   note: '',
   termsConditions: '',
@@ -118,6 +135,9 @@ const ERRORS = {
 export function transformToEditForm(
   estimate: SaleEstimate,
 ): EstimateFormValues {
+  const estimateWithTaxes = estimate as SaleEstimateWithTaxes;
+  const isInclusiveTax = Boolean(estimateWithTaxes.isInclusiveTax);
+
   const initialEntries = [
     ...estimate.entries.map((entry) => ({
       ...transformToForm(entry, defaultEstimateEntry),
@@ -130,6 +150,7 @@ export function transformToEditForm(
   const entries = FF.pipe(
     initialEntries,
     updateItemsEntriesTotal,
+    assignEntriesTaxAmount(isInclusiveTax),
     ensureEntriesHaveEmptyLine(defaultEstimateEntry),
   );
 
@@ -141,6 +162,9 @@ export function transformToEditForm(
       estimate,
       defaultEstimate,
     ) as Partial<EstimateFormValues>),
+    inclusiveExclusiveTax: isInclusiveTax
+      ? TaxType.Inclusive
+      : TaxType.Exclusive,
     entries,
     attachments,
   };
@@ -149,6 +173,7 @@ export function transformToEditForm(
 type FastFieldShouldUpdateProps = {
   shouldUpdateDeps?: { items?: unknown[] };
   items?: unknown;
+  taxRates?: unknown;
   [key: string]: unknown;
 };
 
@@ -174,6 +199,7 @@ export const entriesFieldShouldUpdate = (
 ): boolean => {
   return (
     newProps.items !== oldProps.items ||
+    newProps.taxRates !== oldProps.taxRates ||
     defaultFastFieldShouldUpdate(newProps, oldProps)
   );
 };
@@ -247,12 +273,17 @@ export function transformValueToRequest(
   const attachments = transformAttachmentsToRequest(values);
 
   return {
-    ...omit(values, ['estimateNumberManually', 'estimateNumber']),
+    ...omit(values, [
+      'estimateNumberManually',
+      'estimateNumber',
+      'inclusiveExclusiveTax',
+    ]),
     // The `estimateNumberManually` will be presented just if the auto-increment
     // is disable, always both attributes hold the same value in manual mode.
     ...(values.estimateNumberManually && {
       estimateNumber: values.estimateNumber,
     }),
+    isInclusiveTax: values.inclusiveExclusiveTax === TaxType.Inclusive,
     entries: entries.map((entry) => ({
       ...transformToForm(entry, defaultEstimateEntryReq),
     })),
@@ -372,15 +403,79 @@ export const useEstimateAdjustmentFormatted = () => {
 };
 
 /**
+ * Re-calculate the entries tax amount when editing inclusive/exclusive tax mode.
+ */
+export const composeEntriesOnEditInclusiveTax = (
+  inclusiveExclusiveTax: string,
+  entries: EstimateEntry[],
+): EstimateEntry[] => {
+  return assignEntriesTaxAmount(
+    inclusiveExclusiveTax === TaxType.Inclusive,
+    entries,
+  ) as EstimateEntry[];
+};
+
+/**
+ * Retrieves the estimate aggregated tax rates.
+ */
+export const useEstimateAggregatedTaxRates =
+  (): AggregatedItemEntryTaxRate[] => {
+    const { values } = useFormikContext<EstimateFormValues>();
+    const { taxRates } = useEstimateFormContext();
+
+    const aggregateTaxRates = React.useMemo(
+      () => aggregateItemEntriesTaxRates(values.currencyCode, taxRates),
+      [values.currencyCode, taxRates],
+    );
+
+    return React.useMemo(() => {
+      return aggregateTaxRates(values.entries);
+    }, [aggregateTaxRates, values.entries]);
+  };
+
+/**
+ * Retrieves the estimate total tax amount.
+ */
+export const useEstimateTotalTaxAmount = () => {
+  const { values } = useFormikContext<EstimateFormValues>();
+
+  return React.useMemo(() => {
+    const filteredEntries = values.entries.filter((entry) => entry.taxAmount);
+    return sumBy(filteredEntries, 'taxAmount');
+  }, [values.entries]);
+};
+
+/**
+ * Determines whether the estimate tax is inclusive.
+ */
+export const useIsEstimateTaxInclusive = () => {
+  const { values } = useFormikContext<EstimateFormValues>();
+
+  return values.inclusiveExclusiveTax === TaxType.Inclusive;
+};
+
+/**
+ * Determines whether the estimate tax is exclusive.
+ */
+export const useIsEstimateTaxExclusive = () => {
+  const { values } = useFormikContext<EstimateFormValues>();
+
+  return values.inclusiveExclusiveTax === TaxType.Exclusive;
+};
+
+/**
  * Retrieves the estimate total.
  * @returns {number}
  */
 export const useEstimateTotal = () => {
   const subtotal = useEstimateSubtotal();
+  const totalTaxAmount = useEstimateTotalTaxAmount();
+  const isExclusiveTax = useIsEstimateTaxExclusive();
   const discount = useEstimateDiscount();
   const adjustment = useEstimateAdjustment();
 
-  return subtotal + adjustment - discount;
+  const total = subtotal + adjustment - discount;
+  return isExclusiveTax ? total + totalTaxAmount : total;
 };
 
 /**

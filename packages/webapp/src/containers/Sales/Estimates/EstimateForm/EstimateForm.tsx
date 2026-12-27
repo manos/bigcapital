@@ -13,6 +13,7 @@ import {
   CreateEstimateFormSchema,
   EditEstimateFormSchema,
 } from './EstimateForm.schema';
+import { EstimateFormActions } from './EstimateFormActions';
 import { EstimateFormDialogs } from './EstimateFormDialogs';
 import { EstiamteFormFooter as EstimateFormFooter } from './EstimateFormFooter';
 import { EstimateFormHeader } from './EstimateFormHeader';
@@ -27,7 +28,7 @@ import {
   resetFormState,
 } from './utils';
 import type { EstimateFormValues } from './utils';
-import { AppToaster } from '@/components';
+import { AppToaster, Box } from '@/components';
 import { PageForm } from '@/components/PageForm';
 import { isItemOrDescriptionEntry } from '@/containers/Entries/utils';
 import { useCurrentOrganizationBaseCurrency } from '@/hooks/query';
@@ -176,7 +177,11 @@ function EstimateFormInner({}: EstimateFormRootProps) {
           <PageForm.Body>
             <EstimtaeFormTopBar />
             <EstimateFormHeader />
-            <EstimateItemsEntriesField />
+
+            <Box p="18px 32px 0">
+              <EstimateFormActions />
+              <EstimateItemsEntriesField />
+            </Box>
             <EstimateFormFooter />
           </PageForm.Body>
 

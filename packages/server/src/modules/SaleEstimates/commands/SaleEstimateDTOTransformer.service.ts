@@ -1,5 +1,6 @@
 import * as R from 'ramda';
 import { Inject, Injectable } from '@nestjs/common';
+import type { Knex } from 'knex';
 import { omit, sumBy } from 'lodash';
 import * as composeAsync from 'async/compose';
 import { SaleEstimateValidators } from './SaleEstimateValidators.service';
@@ -10,6 +11,8 @@ import { BranchTransactionDTOTransformer } from '@/modules/Branches/integrations
 import { WarehouseTransactionDTOTransform } from '@/modules/Warehouses/Integrations/WarehouseTransactionDTOTransform';
 import { assocItemEntriesDefaultIndex } from '@/utils/associate-item-entries-index';
 import { BrandingTemplateDTOTransformer } from '@/modules/PdfTemplate/BrandingTemplateDTOTransformer';
+import { ItemsEntriesService } from '@/modules/Items/ItemsEntries.service';
+import { ItemEntriesTaxTransactions } from '@/modules/TaxRates/ItemEntriesTaxTransactions.service';
 import { ItemEntry } from '@/modules/TransactionItemEntry/models/ItemEntry';
 import { SaleEstimate } from '../models/SaleEstimate';
 import { Customer } from '@/modules/Customers/models/Customer';
@@ -28,24 +31,28 @@ export class SaleEstimateDTOTransformer {
     private readonly warehouseDTOTransform: WarehouseTransactionDTOTransform,
     private readonly estimateIncrement: SaleEstimateIncrement,
     private readonly brandingTemplatesTransformer: BrandingTemplateDTOTransformer,
+    private readonly itemsEntriesService: ItemsEntriesService,
+    private readonly taxDTOTransformer: ItemEntriesTaxTransactions,
   ) {}
 
   /**
-   * Transform create DTO object ot model object.
-   * @param  {ISaleEstimateDTO} saleEstimateDTO - Sale estimate DTO.
+   * Transform create DTO object to model object.
+   * @param {CommandSaleEstimateDto} estimateDTO - Sale estimate DTO.
    * @param {Customer} paymentCustomer - Payment customer.
    * @param {SaleEstimate} oldSaleEstimate - Old sale estimate.
-   * @return {ISaleEstimate}
+   * @param {Knex.Transaction} trx - Optional database transaction.
+   * @return {Promise<SaleEstimate>}
    */
   async transformDTOToModel(
     estimateDTO: CommandSaleEstimateDto,
     paymentCustomer: Customer,
     oldSaleEstimate?: SaleEstimate,
+    _trx?: Knex.Transaction,
   ): Promise<SaleEstimate> {
     const amount = sumBy(estimateDTO.entries, (e) =>
       this.itemEntryModel().calcAmount(e),
     );
-    // Retrieve the next invoice number.
+    // Retrieve the next estimate number.
     const autoNextNumber = await this.estimateIncrement.getNextEstimateNumber();
 
     // Retrieve the next estimate number.
@@ -57,13 +64,33 @@ export class SaleEstimateDTOTransformer {
     // Validate the sale estimate number require.
     this.validators.validateEstimateNoRequire(estimateNumber);
 
-    const entries = R.compose(
-      // Associate the reference type to item entries.
-      R.map((entry) => R.assoc('reference_type', 'SaleEstimate', entry)),
+    const isInclusiveTax = Boolean(estimateDTO.isInclusiveTax);
+    const initialEntries = estimateDTO.entries.map((entry) => ({
+      referenceType: 'SaleEstimate',
+      isInclusiveTax,
+      ...omit(entry, ['amount', 'batches']),
+    }));
+    const asyncEntries = await composeAsync(
+      // Associate tax rate from tax id to entries.
+      this.taxDTOTransformer.assocTaxRateFromTaxIdToEntries,
+      // Associate tax rate id from tax code to entries.
+      this.taxDTOTransformer.assocTaxRateIdFromCodeToEntries,
+      // Sets default cost and sell account to estimate items entries.
+      this.itemsEntriesService.setItemsEntriesDefaultAccounts,
+    )(initialEntries);
 
+    const entries = R.compose(
+      // Clear stale tax fields if the entry has no tax rate assigned.
+      R.map((entry: any) => ({
+        ...entry,
+        taxRateId: entry.taxRateId ?? null,
+        taxRate: entry.taxRateId ? (entry.taxRate ?? null) : null,
+      })),
+      // Remove tax code from entries.
+      R.map(R.omit(['taxCode'])),
       // Associate default index to item entries.
       assocItemEntriesDefaultIndex,
-    )(estimateDTO.entries);
+    )(asyncEntries);
 
     const initialDTO = {
       amount,
@@ -71,6 +98,8 @@ export class SaleEstimateDTOTransformer {
         omit(estimateDTO, ['delivered', 'entries', 'attachments']),
         ['estimateDate', 'expirationDate'],
       ),
+      isInclusiveTax,
+      taxAmountWithheld: 0,
       currencyCode: paymentCustomer.currencyCode,
       exchangeRate: estimateDTO.exchangeRate || 1,
       ...(estimateNumber ? { estimateNumber } : {}),
@@ -85,13 +114,15 @@ export class SaleEstimateDTOTransformer {
       this.branchDTOTransform.transformDTO<SaleEstimate>,
       this.warehouseDTOTransform.transformDTO<SaleEstimate>,
 
-      // Assigns the default branding template id to the invoice DTO.
+      // Assigns the default branding template id to the estimate DTO.
       this.brandingTemplatesTransformer.assocDefaultBrandingTemplate(
         'SaleEstimate',
       ),
     )(initialDTO);
 
-    return asyncDto;
+    return R.compose(this.taxDTOTransformer.assocTaxAmountWithheldFromEntries)(
+      asyncDto,
+    ) as SaleEstimate;
   }
 
   /**

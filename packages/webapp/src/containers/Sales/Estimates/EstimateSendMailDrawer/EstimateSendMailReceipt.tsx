@@ -41,6 +41,13 @@ export interface EstimateSendMailReceiptProps extends SendMailReceiptProps {
   subtotalLabel?: string;
   subtotal: string;
 
+  // # Taxes
+  taxes?: Array<{
+    name: string;
+    taxRate: number;
+    taxRateAmountFormatted: string;
+  }>;
+
   // # View estimate button
   showViewEstimateButton?: boolean;
   viewEstimateButtonLabel?: string;
@@ -69,6 +76,9 @@ export function EstimateSendMailReceipt({
   // # Subtotal
   subtotal,
   subtotalLabel = 'Subtotal',
+
+  // # Taxes
+  taxes,
 
   // # Discount
   discount,
@@ -184,6 +194,22 @@ export function EstimateSendMailReceipt({
             <x.span fontSize={15}>{adjustment}</x.span>
           </Group>
         )}
+
+        {(taxes ?? []).map((tax, index) => (
+          <Group
+            key={index}
+            h={'40px'}
+            position={'apart'}
+            borderBottomStyle="solid"
+            borderBottomWidth={'1px'}
+            borderBottomColor={'#D9D9D9'}
+          >
+            <x.span>
+              {tax.name} [{Number(tax.taxRate)}%]
+            </x.span>
+            <x.span fontSize={15}>{tax.taxRateAmountFormatted}</x.span>
+          </Group>
+        ))}
 
         <Group
           h={'40px'}

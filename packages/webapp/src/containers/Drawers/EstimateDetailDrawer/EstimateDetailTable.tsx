@@ -12,15 +12,16 @@ export function EstimateDetailTable() {
 
   // Estimate entries table columns.
   const columns = useEstimateReadonlyEntriesColumns();
+  const initialHiddenColumns = [
+    ...(entries?.some((e) => e.discountFormatted) ? [] : ['discount']),
+    ...(entries?.some((e: any) => e.taxRate || e.taxRateId) ? [] : ['taxRate']),
+  ];
 
   return (
     <CommercialDocEntriesTable
       columns={columns}
       data={entries}
-      initialHiddenColumns={
-        // If any entry has no discount, hide the discount column.
-        entries?.some((e) => e.discountFormatted) ? [] : ['discount']
-      }
+      initialHiddenColumns={initialHiddenColumns}
       styleName={TableStyle.Constrant}
     />
   );

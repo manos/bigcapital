@@ -37,3 +37,37 @@ describe('ItemEntry.calcAmount', () => {
     ).toBe(1900);
   });
 });
+
+describe('ItemEntry.taxAmount', () => {
+  it('returns 0 when no taxRate is present', () => {
+    const entry = ItemEntry.fromJson({
+      quantity: 2,
+      rate: 100,
+      isInclusiveTax: false,
+    });
+    expect(entry.taxAmount).toBe(0);
+  });
+
+  it('computes exclusive tax on gross line amount (preserving Invoice/Bill GL math)', () => {
+    const entry = ItemEntry.fromJson({
+      quantity: 2,
+      rate: 100,
+      discount: 10,
+      discountType: DiscountType.Percentage,
+      taxRate: 15,
+      isInclusiveTax: false,
+    });
+    expect(entry.taxAmount).toBeCloseTo(30, 5);
+  });
+
+  it('computes inclusive tax on gross line amount', () => {
+    const entry = ItemEntry.fromJson({
+      quantity: 1,
+      rate: 110,
+      taxRate: 10,
+      isInclusiveTax: true,
+    });
+    expect(entry.taxAmount).toBeCloseTo(10, 5);
+    expect(entry.subtotalExcludingTax).toBeCloseTo(100, 5);
+  });
+});

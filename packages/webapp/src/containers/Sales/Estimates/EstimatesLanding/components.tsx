@@ -203,20 +203,27 @@ export function useEstimatesTableColumns() {
           size: 150,
           meta: { bodyCellInnerClassName: Classes.TEXT_MUTED },
         }),
-        column.accessor('amount', {
-          id: 'amount',
-          header: intl.get('amount'),
-          size: 160,
-          meta: {
-            textAlign: 'right',
-            bodyCellInnerClassName: CLASSES.FEATURED_CELL,
+        column.accessor(
+          (row) =>
+            (row as EstimateTableRow & { total?: number }).total ?? row.amount,
+          {
+            id: 'amount',
+            header: intl.get('amount'),
+            size: 160,
+            meta: {
+              textAlign: 'right',
+              bodyCellInnerClassName: CLASSES.FEATURED_CELL,
+            },
+            cell: ({ getValue, row }) => (
+              <MoneyDisplay>
+                <Money
+                  amount={getValue()}
+                  currency={row.original.currencyCode}
+                />
+              </MoneyDisplay>
+            ),
           },
-          cell: ({ getValue, row }) => (
-            <MoneyDisplay>
-              <Money amount={getValue()} currency={row.original.currencyCode} />
-            </MoneyDisplay>
-          ),
-        }),
+        ),
         column.accessor((row) => getEstimateStatus(row).text, {
           id: 'status',
           header: intl.get('status'),

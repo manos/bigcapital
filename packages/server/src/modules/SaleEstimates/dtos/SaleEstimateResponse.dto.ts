@@ -3,6 +3,7 @@ import { Type } from 'class-transformer';
 import { ItemEntryDto } from '@/modules/TransactionItemEntry/dto/ItemEntry.dto';
 import { AttachmentLinkDto } from '@/modules/Attachments/dtos/Attachment.dto';
 import { CustomerResponseDto } from '@/modules/Customers/dtos/CustomerResponse.dto';
+import { SaleInvoiceTaxEntryDto } from '@/modules/SaleInvoices/dtos/SaleInvoiceTaxEntry.dto';
 
 export class SaleEstimateResponseDto {
   // Model attributes
@@ -130,12 +131,75 @@ export class SaleEstimateResponseDto {
   @ApiProperty({ description: 'Adjustment value', example: 50 })
   adjustment: number;
 
+  @ApiProperty({
+    description: 'Whether tax is inclusive in the item rates',
+    example: false,
+    required: false,
+  })
+  isInclusiveTax?: boolean;
+
+  @ApiProperty({
+    description: 'The total amount of tax withheld',
+    example: 50,
+    required: false,
+  })
+  taxAmountWithheld?: number;
+
+  @ApiProperty({
+    description: 'The subtotal amount before tax and adjustments',
+    example: 1000,
+    required: false,
+  })
+  subtotal?: number;
+
+  @ApiProperty({
+    description: 'The subtotal amount excluding tax',
+    example: 900,
+    required: false,
+  })
+  subtotalExludingTax?: number;
+
+  @ApiProperty({
+    description: 'The tax entries of the estimate',
+    type: [SaleInvoiceTaxEntryDto],
+    required: false,
+  })
+  taxes?: SaleInvoiceTaxEntryDto[];
+
   // Formatted/virtual fields
   @ApiProperty({
     description: 'Formatted subtotal of the estimate',
     example: '1,000.00',
   })
   formattedSubtotal: string;
+
+  @ApiProperty({
+    description: 'Formatted subtotal in local currency',
+    example: '$1,000.00',
+    required: false,
+  })
+  subtotalLocalFormatted?: string;
+
+  @ApiProperty({
+    description: 'Formatted subtotal excluding tax',
+    example: '$900.00',
+    required: false,
+  })
+  subtotalExludingTaxFormatted?: string;
+
+  @ApiProperty({
+    description: 'Formatted tax amount withheld',
+    example: '$50.00',
+    required: false,
+  })
+  taxAmountWithheldFormatted?: string;
+
+  @ApiProperty({
+    description: 'Formatted tax amount withheld in local currency',
+    example: '$50.00',
+    required: false,
+  })
+  taxAmountWithheldLocalFormatted?: string;
 
   @ApiProperty({
     description: 'Formatted total amount of the estimate',
