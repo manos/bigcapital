@@ -83,6 +83,7 @@ import { FeaturesModule } from '../Features/Features.module';
 import { InventoryCostModule } from '../InventoryCost/InventoryCost.module';
 import { WarehousesTransfersModule } from '../WarehousesTransfers/WarehouseTransfers.module';
 import { DashboardModule } from '../Dashboard/Dashboard.module';
+import { DashboardOverviewModule } from '../DashboardOverview/DashboardOverview.module';
 import { PaymentLinksModule } from '../PaymentLinks/PaymentLinks.module';
 import { RolesModule } from '../Roles/Roles.module';
 import { SubscriptionModule } from '../Subscription/Subscription.module';
@@ -259,6 +260,7 @@ import { IdempotencyRetentionModule } from '../Idempotency/IdempotencyRetention.
     FinancialStatementsModule,
     StripePaymentModule,
     DashboardModule,
+    DashboardOverviewModule,
     PaymentLinksModule,
     RolesModule,
     SubscriptionModule,

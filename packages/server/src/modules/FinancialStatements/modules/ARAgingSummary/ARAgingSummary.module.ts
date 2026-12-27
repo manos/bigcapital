@@ -23,5 +23,6 @@ import { TenancyModule } from '@/modules/Tenancy/Tenancy.module';
     ARAgingSummaryApplication,
     ARAgingSummaryMeta,
   ],
+  exports: [ARAgingSummaryApplication],
 })
 export class ARAgingSummaryModule {}

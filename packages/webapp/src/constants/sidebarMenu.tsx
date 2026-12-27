@@ -30,6 +30,7 @@ import {
   ISidebarMenuItemType,
   ISidebarMenuOverlayIds,
 } from '@/containers/Dashboard/Sidebar/interfaces';
+import { applyExtensionSidebarItems } from '@/extensions/registry';
 
 export interface SidebarMenuItemPermission {
   subject: string;
@@ -42,7 +43,7 @@ export interface SidebarMenuItem {
   disabled?: boolean;
   href?: string;
   matchExact?: boolean;
-  overlayId?: ISidebarMenuOverlayIds;
+  overlayId?: ISidebarMenuOverlayIds | string;
   dialogName?: DialogsName;
   divider?: boolean;
   feature?: string;
@@ -51,7 +52,7 @@ export interface SidebarMenuItem {
   children?: SidebarMenuItem[];
 }
 
-export const SidebarMenu: SidebarMenuItem[] = [
+export const SidebarMenu: SidebarMenuItem[] = applyExtensionSidebarItems([
   // ---------------
   // # Homepage
   // ---------------
@@ -889,4 +890,4 @@ export const SidebarMenu: SidebarMenuItem[] = [
       },
     ],
   },
-];
+]);

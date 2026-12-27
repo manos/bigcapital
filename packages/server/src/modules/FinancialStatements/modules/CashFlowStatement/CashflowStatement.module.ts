@@ -22,5 +22,6 @@ import { CashflowSheetApplication } from './CashflowSheetApplication';
     CashflowSheetApplication,
   ],
   controllers: [CashflowController],
+  exports: [CashflowSheetApplication],
 })
 export class CashflowStatementModule {}

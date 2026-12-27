@@ -23,6 +23,6 @@ import { AccountsModule } from '@/modules/Accounts/Accounts.module';
     BalanceSheetApplication,
     BalanceSheetPdfInjectable,
   ],
-  exports: [BalanceSheetInjectable],
+  exports: [BalanceSheetInjectable, BalanceSheetApplication],
 })
 export class BalanceSheetModule {}

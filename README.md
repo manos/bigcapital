@@ -1,42 +1,43 @@
 <p align="center">
-  <p align="center">
-    <a href="https://bigcapital.app" target="_blank">
-      <img src="packages/webapp/public/bigcapital.svg" alt="Bigcapital" width="280">
-    </a>
-  </p>
-  <p align="center">
-    Simple, smart online accounting software for small and medium businesses.
-  </p>
-
-  <p align="center">
-    <a href="https://github.com/bigcapitalhq/bigcapital/commits/develop">
-      <img src="https://img.shields.io/github/commit-activity/m/bigcapitalhq/bigcapital/develop" />
-    </a>
-    <a href="https://hub.docker.com/u/bigcapitalhq">
-      <img src="https://img.shields.io/docker/pulls/bigcapitalhq/webapp" />
-    </a>
-    <a href="https://discord.com/invite/c8nPBJafeb">
-      <img src="https://img.shields.io/discord/1066514716752625725?label=Discord" alt="" />
-    </a>
-    <a href="https://github.com/bigcapitalhq/bigcapital/graphs/contributors">
-      <img src="https://img.shields.io/github/contributors/bigcapitalhq/bigcapital" alt="" />
-    </a>
-    <a href="https://github.com/bigcapitalhq/bigcapital/blob/develop/LICENSE">
-      <img src="https://img.shields.io/github/license/bigcapitalhq/bigcapital" alt="" />
-    </a>
-    <a href="https://twitter.com/bigcapitalhq"> 
-      <img src="https://img.shields.io/twitter/follow/bigcapitalhq?style=social" alt="twitter" />
-    </a>
-  </p>
-
-  <p align="center">
-    <a href="https://app.bigcapital.app">Bigcapital Cloud</a>
-  </p>
+  <img src="screenshots/dashboard.png" alt="Bigcapital Open Source Financial Overview Dashboard" width="100%" />
 </p>
 
-# What's Bigcapital?
+<p align="center">
+  <img src="packages/webapp/public/bigcapital.svg" alt="Bigcapital Open Source" width="240" />
+</p>
 
-Bigcapital is a smart and open-source accounting and inventory software, Bigcapital keeps all business finances in right place and automates accounting processes to give the business powerful and intelligent financial statements and reports to help in making decisions.
+<h1 align="center">Bigcapital Open Source</h1>
+
+<p align="center">
+  <strong>GNU AGPL v3 fork of Bigcapital, forked pre-enterprise bullshit.</strong>
+</p>
+
+<p align="center">
+  <a href="https://github.com/manos/bigcapital-opensource/blob/develop/LICENSE">
+    <img src="https://img.shields.io/github/license/manos/bigcapital-opensource" alt="AGPL-3.0 License" />
+  </a>
+  <a href="https://github.com/manos/bigcapital-opensource/commits/develop">
+    <img src="https://img.shields.io/github/commit-activity/m/manos/bigcapital-opensource/develop" alt="Commit Activity" />
+  </a>
+</p>
+
+## Why this fork exists
+
+On December 16, 2026, upstream Bigcapital introduced a proprietary `LICENSE.enterprise` and paywalled self-hosted features behind a paid Enterprise license key (multi-organization Workspaces, Budgeting, Audit Logs, Recurring Journals, Batch Tracking, Landed Costs, and Manual Journal Templates).
+
+This repository (`manos/bigcapital-opensource`) is forked cleanly from [`787b9109b`](https://github.com/bigcapitalhq/bigcapital/commit/787b9109b) (PR #2004, December 16, 2026), the last pure **GNU AGPL v3** commit before that enterprise bullshit landed. We maintain the non-enterprise, fully open-source edition with all features unlocked for self-hosting.
+
+### What this fork includes on top of upstream AGPL
+
+- **All features unlocked under AGPL v3:** Multi-organization Workspaces (create and switch between unlimited organizations under one login), Budgets & Budget vs. Actual, Audit Logs, Recurring Journals, Batch Tracking, Landed Costs, Manual Journal Templates, and WebAuthn passkeys.
+- **Financial Overview Dashboard:** Custom cash/accrual overview on the Homepage with Receivables, Payables, Cash Flow trend, monthly Income vs. Expense, Top Expenses breakdown, Bank & Credit Card balances, Financial Snapshot, and a 1-hour Redis cache with manual refresh.
+- **Drop-in Webapp Extension Registry:** Add custom routes, sidebar submenus, and Homepage tabs under `packages/webapp/src/extensions/` without modifying core webapp files.
+- **Better List UX & Quick Find:** Inline truncated descriptions with hover tooltips on Expenses, Manual Journals, Customers, and Vendors, plus Expenses searchable directly from Quick Find.
+- **Self-hosted GHCR Images:** Automated GitHub Actions builds for `ghcr.io/manos/bigcapital-server:latest` (arm64) and `ghcr.io/manos/bigcapital-webapp:latest` (amd64 + arm64).
+
+## What's Bigcapital?
+
+Bigcapital is open-source double-entry accounting and inventory software that keeps business finances organized and generates financial statements, ledgers, and reports for small and medium businesses.
 
 <p align="center">
   <img src="screenshots/accounts-chart.png" width="270" alt="Accounts Chart">
@@ -44,76 +45,43 @@ Bigcapital is a smart and open-source accounting and inventory software, Bigcapi
   <img src="screenshots/new-invoice.png" width="270" alt="New Invoice">
 </p>
 
-# Getting Started
+## Getting Started
 
-We've got serveral options on dev and prod depending on your need to get started quickly with Bigcapital.
+### Self-hosted (Docker)
 
-## Self-hosted 
+Bigcapital Open Source is licensed under the [GNU AGPL v3](LICENSE). Pre-built container images are published to GitHub Container Registry on pushes to `develop`:
 
-Bigcapital is available open-source under AGPL license. You can host it on your own servers using Docker.
+- Server: `ghcr.io/manos/bigcapital-server:latest`
+- Webapp: `ghcr.io/manos/bigcapital-webapp:latest`
 
-### Docker
+See `docker-compose.yml` and `.env.example` in this repository for required environment variables (MariaDB, Redis, S3-compatible storage, JWT secret).
 
-To get started with self-hosted with Docker and Docker Compose, take a look at the [Docker guide](https://docs.bigcapital.app/deployment/docker).
+### Local Development
 
-## Development
+1. `cp .env.example .env`
+2. `docker compose up -d` (MariaDB, Redis, Gotenberg, Garage/S3)
+3. `pnpm install`
+4. `pnpm run build:server`
+5. `pnpm run system:migrate:latest`
+6. `pnpm run dev:server` (NestJS on `:3000`)
+7. `pnpm run dev:webapp` (Vite on `:4000`, proxies `/api` and `/socket` to `:3000`)
 
-### Local Setup
-
-To get started locally, we have a [guide to help you](https://github.com/bigcapitalhq/bigcapital/blob/develop/CONTRIBUTING.md).
+See [CONTRIBUTING.md](CONTRIBUTING.md) for more details.
 
 ### Configuration
 
 Optional integrations are documented under [`docs/`](docs/):
 
-- [Google Sign-In](docs/google-auth.md) — configure the "Continue with Google" button.
-- [Security keys and passkeys](docs/webauthn.md) — configure WebAuthn and set up your account.
+- [Google Sign-In](docs/google-auth.md): configure the "Continue with Google" button.
+- [Security keys and passkeys](docs/webauthn.md): configure WebAuthn and set up your account.
 
-### Gitpod
+### Headless Accounting
 
-- Click the Gitpod button below to open this project in development mode.
-- This will open and configure the workspace in your browser with all the necessary dependencies.
+You can integrate the Bigcapital REST API with external scripts or bookkeeping pipelines to post transactions in double-entry accounting and pull financial reports.
 
-[![Open in Gitpod](https://gitpod.io/button/open-in-gitpod.svg)](https://gitpod.io/new/#https://github.com/bigcapitalhq/bigcapital)
+## Contributors
 
-## Headless Accounting
-
-You can integrate Bigcapital API with your system to organize your transactions in double-entry system to get the best financial reports.
-
-[![Run in Postman](https://run.pstmn.io/button.svg)](https://www.postman.com/bigcapital/workspace/bigcapital-api)
-
-# Resources
-
-- [Documentation](https://docs.bigcapital.app/) - Learn how to use.
-- [API Reference](https://docs.bigcapital.app/api-reference) - API reference docs
-- [Google Sign-In Setup](docs/google-auth.md) - Configure Google authentication.
-- [Contribution](https://github.com/bigcapitalhq/bigcapital/blob/develop/CONTRIBUTING.md) - Welcome to any contributions.
-- [Discord](https://discord.com/invite/c8nPBJafeb) - Ask for help.
-- [Bug Tracker](https://github.com/bigcapitalhq/bigcapital/issues) - Notify us new bugs.
-
-# Changelog
-
-Please see [Releases](https://github.com/bigcapitalhq/bigcapital/releases) for more information what has changed recently.
-
-# Contact us
-
-Meet our sales team for any commercial inquiries.
-
-<a target="_blank" href="https://cal.com/ahmed-bouhuolia-ekk3ph/30min"><img src="https://cal.com/book-with-cal-dark.svg" alt="Book us with Cal.com"></a>
-
-# Recognition
-
-<a href="https://news.ycombinator.com/item?id=36118990">
-  <img
-    style="width: 250px; height: 54px;" width="250" height="54"
-    alt="Featured on Hacker News"
-    src="https://hackernews-badge.vercel.app/api?id=36118990"
-  />
-</a>
-
-# Contributors
-
-Thanks goes to these wonderful people ([emoji key](https://allcontributors.org/docs/en/emoji-key)):
+Original Bigcapital contributors ([all-contributors](https://allcontributors.org/docs/en/emoji-key)):
 
 <!-- ALL-CONTRIBUTORS-LIST:START - Do not remove or modify this section -->
 <!-- prettier-ignore-start -->
@@ -152,5 +120,3 @@ Thanks goes to these wonderful people ([emoji key](https://allcontributors.org/d
 <!-- prettier-ignore-end -->
 
 <!-- ALL-CONTRIBUTORS-LIST:END -->
-
-This project follows the [all-contributors](https://github.com/all-contributors/all-contributors) specification. Contributions of any kind welcome!

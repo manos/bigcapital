@@ -10,6 +10,7 @@ import {
 } from '@/constants/abilityOption';
 import { Features } from '@/constants/features';
 import { RESOURCES_TYPES } from '@/constants/resourcesTypes';
+import { getExtensionRoutes } from '@/extensions/registry';
 
 // The dashboard routes are built once and cached so the `React.lazy`
 // component references stay stable across renders. Building them on every
@@ -1573,6 +1574,8 @@ const buildDashboardRoutes = () => [
     breadcrumb: intl.get('ai_assistant.title'),
     pageTitle: intl.get('ai_assistant.title'),
   },
+  // Extension routes
+  ...getExtensionRoutes(),
   // Homepage
   {
     path: `/`,

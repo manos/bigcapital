@@ -18,7 +18,7 @@ export interface ISidebarMenuItemCommon {
   children?: ISidebarMenuItem[];
   onlySubscriptionExpired?: boolean;
   subscription?: ISidebarSubscriptionAbility[];
-  overlayId?: ISidebarMenuOverlayIds;
+  overlayId?: ISidebarMenuOverlayIds | string;
   dialogName?: string;
   dialogPayload?: any;
   drawerName?: string;
@@ -33,7 +33,7 @@ export interface ISidebarMenuItemCommon {
 export interface ISidebarMenuItemOverlay extends ISidebarMenuItemCommon {
   type: ISidebarMenuItemType.Overlay;
   text: ReactNode;
-  overlayId: ISidebarMenuOverlayIds;
+  overlayId: ISidebarMenuOverlayIds | string;
 }
 
 export interface ISidebarMenuItemLink extends ISidebarMenuItemCommon {
