@@ -4,6 +4,7 @@ import * as path from 'node:path';
 import type { INestApplication } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
 import { Reflector } from '@nestjs/core';
+import { DECORATORS } from '@nestjs/swagger/dist/constants';
 import { Test } from '@nestjs/testing';
 import * as request from 'supertest';
 import { SerializeInterceptor } from '@/common/interceptors/serialize.interceptor';
@@ -49,15 +50,19 @@ describe('LocalStorageController', () => {
     fs.rmSync(tempDir, { recursive: true, force: true });
   });
 
-  it('is marked as a PublicRoute so global auth/tenancy guards allow signed URLs', () => {
-    const isPublic = Reflect.getMetadata(
-      IS_PUBLIC_ROUTE,
-      LocalStorageController,
+  it('is marked as PublicRoute and excluded from Swagger/OpenAPI', () => {
+    expect(Reflect.getMetadata(IS_PUBLIC_ROUTE, LocalStorageController)).toBe(
+      true,
     );
-    expect(isPublic).toBe(true);
+    expect(
+      Reflect.getMetadata(
+        DECORATORS.API_EXCLUDE_CONTROLLER,
+        LocalStorageController,
+      ),
+    ).toEqual([true]);
   });
 
-  it('serves a valid signed file with Content-Type, Content-Length, and Content-Disposition', async () => {
+  it('serves a valid signed file with CSP sandbox, Content-Type, Content-Length, and RFC 5987 Content-Disposition', async () => {
     const key = 'org-1/550e8400-e29b-41d4-a716-446655440000';
     const content = Buffer.from('PNG_DATA_HERE');
     await provider.uploadObject({
@@ -69,7 +74,7 @@ describe('LocalStorageController', () => {
     const signedUrl = await provider.getPresignedUrl(key, {
       expiresIn: 300,
       inline: false,
-      filename: 'company "logo"\r\n.png',
+      filename: 'company\'s (logo)!*"\r\n.png',
     });
     const parsed = new URL(signedUrl);
 
@@ -79,10 +84,109 @@ describe('LocalStorageController', () => {
 
     expect(res.headers['content-type']).toContain('image/png');
     expect(res.headers['content-length']).toBe(String(content.length));
+    expect(res.headers['content-security-policy']).toBe(
+      "sandbox; default-src 'none'",
+    );
     expect(res.headers['x-content-type-options']).toBe('nosniff');
     expect(res.headers['content-disposition']).toContain('attachment');
+    expect(res.headers['content-disposition']).toContain(
+      "filename*=UTF-8''company%27s%20%28logo%29%21%2A%22.png",
+    );
     expect(res.headers['content-disposition']).not.toMatch(/[\r\n]/);
     expect(Buffer.from(res.body)).toEqual(content);
+  });
+
+  it('allows inline only for safe raster/PDF types and forces attachment for active types like SVG/HTML', async () => {
+    await provider.uploadObject({
+      key: 'org-1/safe.pdf',
+      body: Buffer.from('%PDF-1.4 safe'),
+      contentType: 'application/pdf',
+    });
+    const pdfUrl = new URL(
+      await provider.getPresignedUrl('org-1/safe.pdf', { inline: true }),
+    );
+    const pdfRes = await request(app.getHttpServer())
+      .get(`${pdfUrl.pathname}${pdfUrl.search}`)
+      .expect(200);
+    expect(pdfRes.headers['content-disposition']).toBe('inline');
+    expect(pdfRes.headers['content-security-policy']).toBe(
+      "sandbox; default-src 'none'",
+    );
+
+    // SVG requested inline must be forced to attachment
+    await provider.uploadObject({
+      key: 'org-1/xss.svg',
+      body: Buffer.from('<svg onload="alert(1)"/>'),
+      contentType: 'image/svg+xml',
+    });
+    const svgUrl = new URL(
+      await provider.getPresignedUrl('org-1/xss.svg', { inline: true }),
+    );
+    const svgRes = await request(app.getHttpServer())
+      .get(`${svgUrl.pathname}${svgUrl.search}`)
+      .expect(200);
+    expect(svgRes.headers['content-disposition']).toBe('attachment');
+    expect(svgRes.headers['content-security-policy']).toBe(
+      "sandbox; default-src 'none'",
+    );
+
+    // HTML requested inline must be forced to attachment
+    await provider.uploadObject({
+      key: 'org-1/xss.html',
+      body: Buffer.from('<script>alert(1)</script>'),
+      contentType: 'text/html',
+    });
+    const htmlUrl = new URL(
+      await provider.getPresignedUrl('org-1/xss.html', { inline: true }),
+    );
+    const htmlRes = await request(app.getHttpServer())
+      .get(`${htmlUrl.pathname}${htmlUrl.search}`)
+      .expect(200);
+    expect(htmlRes.headers['content-disposition']).toBe('attachment');
+    expect(htmlRes.headers['content-security-policy']).toBe(
+      "sandbox; default-src 'none'",
+    );
+  });
+
+  it('serves extensionless files with signed contentType hint', async () => {
+    const key = 'org-1/33kxguq1mx0r47u8';
+    const csv = Buffer.from('col1,col2\na,b\n');
+    await provider.uploadObject({ key, body: csv });
+
+    const signedUrl = new URL(
+      await provider.getPresignedUrl(key, {
+        inline: false,
+        filename: 'report.csv',
+        contentType: 'text/csv',
+      }),
+    );
+    const res = await request(app.getHttpServer())
+      .get(`${signedUrl.pathname}${signedUrl.search}`)
+      .expect(200);
+
+    expect(res.headers['content-type']).toContain('text/csv');
+    expect(res.headers['content-disposition']).toContain('attachment');
+    expect(Buffer.from(res.text)).toEqual(csv);
+  });
+
+  it('handles lone surrogates in filename without throwing 500', async () => {
+    const key = 'org-1/surrogate-test';
+    await provider.uploadObject({
+      key,
+      body: Buffer.from('data'),
+      contentType: 'application/pdf',
+    });
+    const signedUrl = new URL(
+      await provider.getPresignedUrl(key, {
+        inline: false,
+        filename: 'bad\uD800file.pdf',
+      }),
+    );
+
+    const res = await request(app.getHttpServer())
+      .get(`${signedUrl.pathname}${signedUrl.search}`)
+      .expect(200);
+    expect(res.headers['content-disposition']).toContain('attachment');
   });
 
   it('returns 403 on bad signature, expired signature, or path traversal', async () => {

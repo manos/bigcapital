@@ -69,6 +69,10 @@ COPY --from=builder --chown=nodejs:nodejs /app/packages/server/src/database ./pa
 # Copy all shared packages from builder so newly added shared packages are included automatically
 COPY --from=builder --chown=nodejs:nodejs /app/shared ./shared
 
+# Create default local storage directory owned by the non-root runtime user
+RUN mkdir -p /data/attachments && chown -R nodejs:nodejs /data/attachments
+VOLUME ["/data/attachments"]
+
 # Set runtime environment variables (these should be provided at runtime via docker-compose or k8s)
 ENV NODE_ENV=production
 # New Relic is configured via NEW_RELIC_* environment variables only

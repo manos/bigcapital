@@ -11,7 +11,10 @@ import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
 import * as multer from 'multer';
 import * as multerS3 from 'multer-s3';
 import {
+  encodeRFC5987ValueChars,
+  normalizeMimeType,
   sanitizeHeaderFilename,
+  type StorageGetObjectOptions,
   type StorageMulterOptions,
   type StorageObject,
   type StoragePresignedUrlOptions,
@@ -38,7 +41,10 @@ export class S3StorageProvider implements StorageProvider {
     );
   }
 
-  public async getObject(key: string): Promise<StorageObject> {
+  public async getObject(
+    key: string,
+    options: StorageGetObjectOptions = {},
+  ): Promise<StorageObject> {
     const data = await this.s3Client.send(
       new GetObjectCommand({
         Bucket: this.bucket,
@@ -62,9 +68,14 @@ export class S3StorageProvider implements StorageProvider {
       stream = Readable.from([]);
     }
 
+    const contentType =
+      normalizeMimeType(data.ContentType) ||
+      normalizeMimeType(options.contentType) ||
+      'application/octet-stream';
+
     return {
       stream,
-      contentType: data.ContentType || 'application/octet-stream',
+      contentType,
       contentLength: data.ContentLength,
     };
   }
@@ -105,17 +116,19 @@ export class S3StorageProvider implements StorageProvider {
     key: string,
     options: StoragePresignedUrlOptions = {},
   ): Promise<string> {
-    const { expiresIn = 3600, inline = true, filename } = options;
+    const { expiresIn = 3600, inline = true, filename, contentType } = options;
 
     let ResponseContentDisposition = inline ? 'inline' : 'attachment';
     if (filename) {
-      ResponseContentDisposition += `; filename="${sanitizeHeaderFilename(filename)}"`;
+      ResponseContentDisposition += `; filename="${sanitizeHeaderFilename(filename)}"; filename*=UTF-8''${encodeRFC5987ValueChars(filename)}`;
     }
 
+    const normalizedType = normalizeMimeType(contentType);
     const command = new GetObjectCommand({
       Bucket: this.bucket,
       Key: key,
       ResponseContentDisposition,
+      ...(normalizedType ? { ResponseContentType: normalizedType } : {}),
     });
     return getSignedUrl(this.s3Client, command, { expiresIn });
   }

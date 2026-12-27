@@ -31,6 +31,7 @@ export class GetAttachmentPresignedUrl {
       expiresIn: 300,
       inline: false,
       filename: foundDocument?.originName || undefined,
+      contentType: foundDocument?.mimeType || undefined,
     });
   }
 }

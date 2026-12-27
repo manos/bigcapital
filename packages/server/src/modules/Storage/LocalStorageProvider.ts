@@ -11,12 +11,15 @@ import {
   LocalMulterStorage,
   type LocalStorageEngineTarget,
 } from './LocalMulterStorage';
-import type {
-  StorageMulterOptions,
-  StorageObject,
-  StoragePresignedUrlOptions,
-  StorageProvider,
-  StorageUploadObject,
+import {
+  normalizeMimeType,
+  toWellFormedString,
+  type StorageGetObjectOptions,
+  type StorageMulterOptions,
+  type StorageObject,
+  type StoragePresignedUrlOptions,
+  type StorageProvider,
+  type StorageUploadObject,
 } from './StorageProvider.interface';
 
 export interface VerifySignedUrlParams {
@@ -25,12 +28,14 @@ export interface VerifySignedUrlParams {
   sig?: string;
   disposition?: string;
   filename?: string;
+  contentType?: string;
 }
 
 export interface VerifiedSignedUrl {
   key: string;
   disposition: 'inline' | 'attachment';
   filename?: string;
+  contentType?: string;
 }
 
 export class LocalStorageProvider
@@ -48,7 +53,24 @@ export class LocalStorageProvider
   }
 
   public ensureBaseDir(): void {
-    fs.mkdirSync(this.baseDir, { recursive: true });
+    try {
+      fs.mkdirSync(this.baseDir, { recursive: true });
+      fs.accessSync(this.baseDir, fs.constants.R_OK | fs.constants.W_OK);
+    } catch (error) {
+      const reason = error instanceof Error ? error.message : String(error);
+      throw new Error(
+        `Local storage directory "${this.baseDir}" is not readable/writable: ${reason}. Check LOCAL_STORAGE_PATH and filesystem permissions.`,
+      );
+    }
+  }
+
+  public assertConfigured(): void {
+    this.getSigningKey();
+    if (!this.configService.get<string>('app.baseUrl')) {
+      this.logger.warn(
+        'BASE_URL is not configured; local storage URLs will fall back to http://localhost:3000.',
+      );
+    }
   }
 
   /**
@@ -93,15 +115,46 @@ export class LocalStorageProvider
     return metaPath;
   }
 
+  /** Ensures existing files and symlink targets resolve strictly inside `baseDir`. */
+  private async assertRealPathContainment(filePath: string): Promise<string> {
+    let realBase: string;
+    try {
+      realBase = await fs.promises.realpath(this.baseDir);
+    } catch (err) {
+      const code = (err as NodeJS.ErrnoException).code;
+      if (code === 'ENOENT' || code === 'ENOTDIR') {
+        throw new NotFoundException('Storage object not found.');
+      }
+      throw err;
+    }
+
+    let realFile: string;
+    try {
+      realFile = await fs.promises.realpath(filePath);
+    } catch (err) {
+      const code = (err as NodeJS.ErrnoException).code;
+      if (code === 'ENOENT' || code === 'ENOTDIR') {
+        throw new NotFoundException('Storage object not found.');
+      }
+      throw err;
+    }
+
+    if (!realFile.startsWith(realBase + path.sep)) {
+      throw new ForbiddenException('Invalid storage key.');
+    }
+    return realFile;
+  }
+
   public async writeMetadata(key: string, contentType?: string): Promise<void> {
-    if (!contentType) {
+    const normalized = normalizeMimeType(contentType);
+    if (!normalized) {
       return;
     }
     const metaPath = this.resolveMetaPath(key);
     await fs.promises.mkdir(path.dirname(metaPath), { recursive: true });
     await fs.promises.writeFile(
       metaPath,
-      JSON.stringify({ contentType }),
+      JSON.stringify({ contentType: normalized }),
       'utf8',
     );
   }
@@ -111,9 +164,11 @@ export class LocalStorageProvider
       const metaPath = this.resolveMetaPath(key);
       const raw = await fs.promises.readFile(metaPath, 'utf8');
       const parsed = JSON.parse(raw) as { contentType?: unknown };
-      return typeof parsed.contentType === 'string' && parsed.contentType
-        ? parsed.contentType
-        : null;
+      const normalized =
+        typeof parsed.contentType === 'string'
+          ? normalizeMimeType(parsed.contentType)
+          : undefined;
+      return normalized ?? null;
     } catch {
       return null;
     }
@@ -145,12 +200,16 @@ export class LocalStorageProvider
     }
   }
 
-  public async getObject(key: string): Promise<StorageObject> {
+  public async getObject(
+    key: string,
+    options: StorageGetObjectOptions = {},
+  ): Promise<StorageObject> {
     const filePath = this.resolveSafePath(key);
+    const realFile = await this.assertRealPathContainment(filePath);
 
     let stat: fs.Stats;
     try {
-      stat = await fs.promises.stat(filePath);
+      stat = await fs.promises.stat(realFile);
     } catch (err) {
       const code = (err as NodeJS.ErrnoException).code;
       if (code === 'ENOENT' || code === 'ENOTDIR') {
@@ -167,16 +226,22 @@ export class LocalStorageProvider
     if (!contentType) {
       const byExt = mime.lookup(filePath);
       if (typeof byExt === 'string') {
-        contentType = byExt;
+        contentType = normalizeMimeType(byExt) ?? null;
       }
     }
     if (!contentType) {
-      const detected = await fileTypeFromFile(filePath).catch(() => undefined);
-      contentType = detected?.mime ?? 'application/octet-stream';
+      const detected = await fileTypeFromFile(realFile).catch(() => undefined);
+      contentType = normalizeMimeType(detected?.mime) ?? null;
+    }
+    if (!contentType && options.contentType) {
+      contentType = normalizeMimeType(options.contentType) ?? null;
+    }
+    if (!contentType) {
+      contentType = 'application/octet-stream';
     }
 
     return {
-      stream: fs.createReadStream(filePath),
+      stream: fs.createReadStream(realFile),
       contentType,
       contentLength: stat.size,
     };
@@ -214,16 +279,16 @@ export class LocalStorageProvider
     });
   }
 
-  private getSigningSecret(): string {
-    const secret =
+  private getSigningKey(): Buffer {
+    const rawSecret =
       this.configService.get<string>('storage.signingSecret') ||
       this.configService.get<string>('jwt.secret');
-    if (!secret) {
+    if (!rawSecret) {
       throw new Error(
         'Storage signing secret is not configured. Set STORAGE_SIGNING_SECRET or APP_JWT_SECRET.',
       );
     }
-    return secret;
+    return createHmac('sha256', rawSecret).update('storage-url').digest();
   }
 
   private signUrlPayload(
@@ -231,9 +296,16 @@ export class LocalStorageProvider
     expires: number,
     disposition: 'inline' | 'attachment',
     filename?: string,
+    contentType?: string,
   ): string {
-    const payload = `${key}:${expires}:${disposition}:${filename ?? ''}`;
-    return createHmac('sha256', this.getSigningSecret())
+    const payload = JSON.stringify([
+      key,
+      expires,
+      disposition,
+      filename ?? '',
+      contentType ?? '',
+    ]);
+    return createHmac('sha256', this.getSigningKey())
       .update(payload)
       .digest('hex');
   }
@@ -244,6 +316,14 @@ export class LocalStorageProvider
     const disposition = params.disposition ?? 'inline';
     if (disposition !== 'inline' && disposition !== 'attachment') {
       throw new ForbiddenException('Invalid disposition.');
+    }
+
+    let normalizedContentType: string | undefined;
+    if (params.contentType !== undefined && params.contentType !== '') {
+      normalizedContentType = normalizeMimeType(params.contentType);
+      if (!normalizedContentType) {
+        throw new ForbiddenException('Invalid contentType.');
+      }
     }
 
     if (!params.expires || !/^\d+$/.test(params.expires)) {
@@ -266,6 +346,7 @@ export class LocalStorageProvider
       expires,
       disposition,
       params.filename,
+      normalizedContentType,
     );
     const sigBuf = Buffer.from(params.sig, 'utf8');
     const expectedBuf = Buffer.from(expected, 'utf8');
@@ -281,6 +362,7 @@ export class LocalStorageProvider
       key: params.key,
       disposition,
       filename: params.filename,
+      contentType: normalizedContentType,
     };
   }
 
@@ -293,10 +375,19 @@ export class LocalStorageProvider
     const expiresIn = options.expiresIn ?? 3600;
     const disposition: 'inline' | 'attachment' =
       options.inline === false ? 'attachment' : 'inline';
-    const filename = options.filename;
+    const filename = options.filename
+      ? toWellFormedString(options.filename)
+      : undefined;
+    const contentType = normalizeMimeType(options.contentType);
     const expires =
       Math.floor(Date.now() / 1000) + Math.max(1, Math.floor(expiresIn));
-    const sig = this.signUrlPayload(key, expires, disposition, filename);
+    const sig = this.signUrlPayload(
+      key,
+      expires,
+      disposition,
+      filename,
+      contentType,
+    );
 
     const baseUrl = (
       this.configService.get<string>('app.baseUrl') || 'http://localhost:3000'
@@ -312,6 +403,9 @@ export class LocalStorageProvider
     }
     if (filename) {
       searchParams.set('filename', filename);
+    }
+    if (contentType) {
+      searchParams.set('contentType', contentType);
     }
 
     return `${baseUrl}/api/storage/local/${encodedKey}?${searchParams.toString()}`;

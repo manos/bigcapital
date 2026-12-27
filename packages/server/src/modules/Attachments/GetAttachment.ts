@@ -63,11 +63,13 @@ export class GetAttachment {
    * @param {string} filekey
    */
   async getAttachment(filekey: string): Promise<StorageObject> {
-    await this.documentModel()
+    const foundDocument = await this.documentModel()
       .query()
       .findOne('key', filekey)
       .throwIfNotFound();
 
-    return this.storageProvider.getObject(filekey);
+    return this.storageProvider.getObject(filekey, {
+      contentType: foundDocument?.mimeType || undefined,
+    });
   }
 }

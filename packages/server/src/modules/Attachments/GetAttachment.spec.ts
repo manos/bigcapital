@@ -56,3 +56,23 @@ it('lists uploaded documents with or without linked records', async () => {
   ]);
   expect(query.page).toHaveBeenCalledWith(1, 2);
 });
+
+it('forwards document mimeType hint to storageProvider.getObject', async () => {
+  const getObject = jest.fn().mockResolvedValue({ contentType: 'text/csv' });
+  const documents = jest.fn().mockReturnValue({
+    query: jest.fn().mockReturnValue({
+      findOne: jest.fn().mockReturnValue({
+        throwIfNotFound: jest.fn().mockResolvedValue({
+          key: 'org-1/csv-key',
+          mimeType: 'text/csv',
+        }),
+      }),
+    }),
+  });
+  const service = new GetAttachment({ getObject } as any, documents as any);
+
+  await service.getAttachment('org-1/csv-key');
+  expect(getObject).toHaveBeenCalledWith('org-1/csv-key', {
+    contentType: 'text/csv',
+  });
+});

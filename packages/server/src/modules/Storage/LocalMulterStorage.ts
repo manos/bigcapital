@@ -1,8 +1,12 @@
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import type { Request } from 'express';
+import { fromFile as fileTypeFromFile } from 'file-type';
 import type * as multer from 'multer';
-import type { StorageMulterOptions } from './StorageProvider.interface';
+import {
+  normalizeMimeType,
+  type StorageMulterOptions,
+} from './StorageProvider.interface';
 
 export interface LocalStorageEngineTarget {
   resolveSafePath(key: string): string;
@@ -32,9 +36,26 @@ export class LocalMulterStorage implements multer.StorageEngine {
     let filePath: string | undefined;
     let outStream: fs.WriteStream | undefined;
 
+    const onAborted = () => fail(new Error('Upload request aborted.'));
+    const onClose = () => {
+      if (!settled && !req.complete) {
+        fail(new Error('Upload connection closed before completion.'));
+      }
+    };
+    const cleanupReqListeners = () => {
+      if (typeof req?.off === 'function') {
+        req.off('aborted', onAborted);
+        req.off('close', onClose);
+      } else if (typeof req?.removeListener === 'function') {
+        req.removeListener('aborted', onAborted);
+        req.removeListener('close', onClose);
+      }
+    };
+
     const fail = (err: Error) => {
       if (settled) return;
       settled = true;
+      cleanupReqListeners();
       file.stream.destroy();
       outStream?.destroy();
       if (filePath) {
@@ -44,8 +65,12 @@ export class LocalMulterStorage implements multer.StorageEngine {
       }
     };
 
-    // Attach error handler synchronously before any async key/mkdir work.
+    // Attach stream & request abort handlers synchronously before any async work.
     file.stream.on('error', fail);
+    if (typeof req?.on === 'function') {
+      req.on('aborted', onAborted);
+      req.on('close', onClose);
+    }
 
     this.options.key(req, file, async (keyError, key) => {
       if (settled) return;
@@ -69,16 +94,27 @@ export class LocalMulterStorage implements multer.StorageEngine {
       outStream.on('finish', async () => {
         if (settled) return;
         settled = true;
+        cleanupReqListeners();
+
         try {
-          await this.target.writeMetadata(key, file.mimetype);
-          cb(null, {
-            key,
-            path: filePath,
-            size: outStream!.bytesWritten,
-          });
+          // Sniff magic bytes from disk rather than trusting client-claimed file.mimetype.
+          const detected = await fileTypeFromFile(filePath!).catch(
+            () => undefined,
+          );
+          const sniffedMime = normalizeMimeType(detected?.mime);
+          if (sniffedMime) {
+            await this.target.writeMetadata(key, sniffedMime);
+          }
         } catch (err) {
           fs.unlink(filePath!, () => cb(err));
+          return;
         }
+
+        cb(null, {
+          key,
+          path: filePath,
+          size: outStream!.bytesWritten,
+        });
       });
 
       file.stream.pipe(outStream);

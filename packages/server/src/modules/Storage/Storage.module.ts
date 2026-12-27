@@ -9,6 +9,7 @@ import type { StorageProvider } from './StorageProvider.interface';
 
 export { STORAGE_PROVIDER } from './Storage.constants';
 export type {
+  StorageGetObjectOptions,
   StorageMulterOptions,
   StorageObject,
   StoragePresignedUrlOptions,
@@ -66,6 +67,7 @@ export class StorageModule implements OnModuleInit {
   onModuleInit(): void {
     if (this.storageProvider instanceof LocalStorageProvider) {
       this.storageProvider.ensureBaseDir();
+      this.storageProvider.assertConfigured();
     }
   }
 }

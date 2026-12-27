@@ -1,6 +1,7 @@
 import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
+import { Logger } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
 import { Test } from '@nestjs/testing';
 import { LocalStorageProvider } from './LocalStorageProvider';
@@ -37,6 +38,73 @@ describe('StorageModule', () => {
       expect(fs.existsSync(localPath)).toBe(true);
       await moduleRef.close();
     } finally {
+      fs.rmSync(tempRoot, { recursive: true, force: true });
+    }
+  });
+
+  it('fails fast on startup when local mode has no signing secret configured', async () => {
+    const tempRoot = fs.mkdtempSync(
+      path.join(os.tmpdir(), 'bigcapital-mod-nosecret-'),
+    );
+
+    try {
+      const moduleRef = await Test.createTestingModule({
+        imports: [
+          ConfigModule.forRoot({
+            isGlobal: true,
+            ignoreEnvFile: true,
+            load: [
+              () => ({
+                app: { baseUrl: 'http://localhost:3000' },
+                jwt: {},
+                storage: { provider: 'local', localPath: tempRoot },
+              }),
+            ],
+          }),
+          StorageModule,
+        ],
+      }).compile();
+
+      await expect(moduleRef.init()).rejects.toThrow(
+        /Storage signing secret is not configured/,
+      );
+      await moduleRef.close();
+    } finally {
+      fs.rmSync(tempRoot, { recursive: true, force: true });
+    }
+  });
+
+  it('logs a warning when BASE_URL is unset in local mode', async () => {
+    const tempRoot = fs.mkdtempSync(
+      path.join(os.tmpdir(), 'bigcapital-mod-nobase-'),
+    );
+    const warnSpy = jest.spyOn(Logger.prototype, 'warn').mockImplementation();
+
+    try {
+      const moduleRef = await Test.createTestingModule({
+        imports: [
+          ConfigModule.forRoot({
+            isGlobal: true,
+            ignoreEnvFile: true,
+            load: [
+              () => ({
+                app: {},
+                jwt: { secret: 'secret' },
+                storage: { provider: 'local', localPath: tempRoot },
+              }),
+            ],
+          }),
+          StorageModule,
+        ],
+      }).compile();
+
+      await moduleRef.init();
+      expect(warnSpy).toHaveBeenCalledWith(
+        expect.stringContaining('BASE_URL is not configured'),
+      );
+      await moduleRef.close();
+    } finally {
+      warnSpy.mockRestore();
       fs.rmSync(tempRoot, { recursive: true, force: true });
     }
   });

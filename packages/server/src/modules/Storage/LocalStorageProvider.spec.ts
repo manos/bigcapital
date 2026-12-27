@@ -5,6 +5,7 @@ import { Readable } from 'node:stream';
 import { ForbiddenException, NotFoundException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { LocalStorageProvider } from './LocalStorageProvider';
+import { encodeRFC5987ValueChars } from './StorageProvider.interface';
 
 async function streamToBuffer(stream: Readable): Promise<Buffer> {
   const chunks: Buffer[] = [];
@@ -73,6 +74,55 @@ describe('LocalStorageProvider', () => {
     await expect(streamToBuffer(obj.stream)).resolves.toEqual(pngHeader);
   });
 
+  it('uses contentType hint for extensionless objects without magic bytes, while preferring magic bytes when present', async () => {
+    // Plain CSV stored without .meta or extension (e.g. migrated from R2/S3)
+    const csvKey = 'org-1/csv-no-ext';
+    await provider.uploadObject({
+      key: csvKey,
+      body: Buffer.from('date,amount\n2026-01-01,100\n'),
+    });
+    const csvObj = await provider.getObject(csvKey, {
+      contentType: 'text/csv',
+    });
+    expect(csvObj.contentType).toBe('text/csv');
+    await streamToBuffer(csvObj.stream);
+
+    // Binary PDF stored without .meta: magic bytes override spoofed hint
+    const pdfKey = 'org-1/pdf-no-ext';
+    await provider.uploadObject({
+      key: pdfKey,
+      body: Buffer.from('%PDF-1.7 test'),
+    });
+    const pdfObj = await provider.getObject(pdfKey, {
+      contentType: 'text/plain',
+    });
+    expect(pdfObj.contentType).toBe('application/pdf');
+    await streamToBuffer(pdfObj.stream);
+
+    // Invalid contentType hint is ignored safely
+    const badHintObj = await provider.getObject(csvKey, {
+      contentType: 'text/csv\r\nX-Injected: bad',
+    });
+    expect(badHintObj.contentType).toBe('application/octet-stream');
+    await streamToBuffer(badHintObj.stream);
+  });
+
+  it('rejects symlinks pointing outside baseDir', async () => {
+    const outsideFile = path.join(os.tmpdir(), `outside-${Date.now()}.txt`);
+    fs.writeFileSync(outsideFile, 'sensitive');
+    try {
+      const orgDir = path.join(tempDir, 'org-1');
+      fs.mkdirSync(orgDir, { recursive: true });
+      fs.symlinkSync(outsideFile, path.join(orgDir, 'escape-link'));
+
+      await expect(provider.getObject('org-1/escape-link')).rejects.toThrow(
+        ForbiddenException,
+      );
+    } finally {
+      fs.rmSync(outsideFile, { force: true });
+    }
+  });
+
   it('deletes multiple objects best-effort without failing on missing keys', async () => {
     await provider.uploadObject({
       key: 'org-1/a.txt',
@@ -114,12 +164,13 @@ describe('LocalStorageProvider', () => {
     }
   });
 
-  it('generates and verifies HMAC-signed URLs using BASE_URL and APP_JWT_SECRET', async () => {
+  it('generates and verifies HMAC-signed URLs including contentType using BASE_URL and APP_JWT_SECRET', async () => {
     const key = 'org-1/invoice logo.png';
     const urlStr = await provider.getPresignedUrl(key, {
       expiresIn: 300,
       inline: false,
       filename: 'my logo.png',
+      contentType: 'image/png',
     });
 
     const parsed = new URL(urlStr);
@@ -130,17 +181,39 @@ describe('LocalStorageProvider', () => {
     const sig = parsed.searchParams.get('sig')!;
     const disposition = parsed.searchParams.get('disposition')!;
     const filename = parsed.searchParams.get('filename')!;
+    const contentType = parsed.searchParams.get('contentType')!;
 
     expect(disposition).toBe('attachment');
     expect(filename).toBe('my logo.png');
+    expect(contentType).toBe('image/png');
 
     expect(
-      provider.verifySignedUrl({ key, expires, sig, disposition, filename }),
+      provider.verifySignedUrl({
+        key,
+        expires,
+        sig,
+        disposition,
+        filename,
+        contentType,
+      }),
     ).toEqual({
       key,
       disposition: 'attachment',
       filename: 'my logo.png',
+      contentType: 'image/png',
     });
+
+    // Tampering with contentType invalidates the signature
+    expect(() =>
+      provider.verifySignedUrl({
+        key,
+        expires,
+        sig,
+        disposition,
+        filename,
+        contentType: 'text/html',
+      }),
+    ).toThrow(ForbiddenException);
   });
 
   it('prefers STORAGE_SIGNING_SECRET over APP_JWT_SECRET when set', async () => {
@@ -167,6 +240,7 @@ describe('LocalStorageProvider', () => {
       key: 'org-1/file',
       disposition: 'inline',
       filename: undefined,
+      contentType: undefined,
     });
 
     // Signature from dedicated secret must not validate against JWT secret
@@ -224,5 +298,27 @@ describe('LocalStorageProvider', () => {
     expect(urls['org-1/ok.png']).toContain('/api/storage/local/org-1/ok.png?');
     expect(urls['../escape']).toBeNull();
     expect(Object.keys(urls)).toEqual(['org-1/ok.png', '../escape']);
+  });
+
+  it('throws clear error in ensureBaseDir if path is not writable/directory', () => {
+    const blockingFile = path.join(tempDir, 'not-a-dir');
+    fs.writeFileSync(blockingFile, 'x');
+    const badProvider = new LocalStorageProvider(
+      new ConfigService({
+        storage: { provider: 'local', localPath: blockingFile },
+      }),
+    );
+
+    expect(() => badProvider.ensureBaseDir()).toThrow(
+      /is not readable\/writable/,
+    );
+  });
+
+  it('encodes RFC 5987 filenames safely including specials and lone surrogates', () => {
+    expect(encodeRFC5987ValueChars("a'b(c)d*e!f.pdf")).toBe(
+      'a%27b%28c%29d%2Ae%21f.pdf',
+    );
+    expect(() => encodeRFC5987ValueChars('bad\uD800name.pdf')).not.toThrow();
+    expect(encodeRFC5987ValueChars('bad\uD800name.pdf')).toContain('%EF%BF%BD');
   });
 });
