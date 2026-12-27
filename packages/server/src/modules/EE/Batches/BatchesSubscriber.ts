@@ -51,6 +51,7 @@ export class BatchesSubscriber {
     await this.validators.validateEntriesBatches(billDTO.entries, {
       trx,
       checkAvailability: false,
+      requireBatchAllocations: Boolean(billDTO.open),
     });
   }
 
@@ -58,10 +59,11 @@ export class BatchesSubscriber {
    * Validates the batch ownership of the bill entries on edit.
    */
   @OnEvent(events.bill.onEditing, { suppressErrors: false })
-  public async onBillEditing({ billDTO, trx }: IBillEditingPayload) {
+  public async onBillEditing({ billDTO, oldBill, trx }: IBillEditingPayload) {
     await this.validators.validateEntriesBatches(billDTO.entries, {
       trx,
       checkAvailability: false,
+      requireBatchAllocations: Boolean(billDTO.open || oldBill?.openedAt),
     });
   }
 
@@ -87,6 +89,7 @@ export class BatchesSubscriber {
     await this.validators.validateEntriesBatches(saleInvoiceDTO.entries, {
       trx,
       checkAvailability: true,
+      requireBatchAllocations: Boolean(saleInvoiceDTO.delivered),
       warehouseId: saleInvoiceDTO.warehouseId,
     });
   }
@@ -104,6 +107,9 @@ export class BatchesSubscriber {
     await this.validators.validateEntriesBatches(saleInvoiceDTO.entries, {
       trx,
       checkAvailability: true,
+      requireBatchAllocations: Boolean(
+        saleInvoiceDTO.delivered || oldSaleInvoice?.deliveredAt,
+      ),
       referenceType: 'SaleInvoice',
       referenceId: oldSaleInvoice.id,
       warehouseId: saleInvoiceDTO.warehouseId ?? oldSaleInvoice.warehouseId,
@@ -130,6 +136,7 @@ export class BatchesSubscriber {
     return this.validators.validateEntriesBatches(saleReceiptDTO.entries, {
       trx,
       checkAvailability: true,
+      requireBatchAllocations: Boolean(saleReceiptDTO.closed),
       warehouseId: saleReceiptDTO.warehouseId,
     });
   }
@@ -143,6 +150,9 @@ export class BatchesSubscriber {
     return this.validators.validateEntriesBatches(saleReceiptDTO.entries, {
       trx,
       checkAvailability: true,
+      requireBatchAllocations: Boolean(
+        saleReceiptDTO.closed || oldSaleReceipt?.closedAt,
+      ),
       referenceType: 'SaleReceipt',
       referenceId: oldSaleReceipt.id,
       warehouseId: saleReceiptDTO.warehouseId ?? oldSaleReceipt.warehouseId,
@@ -165,13 +175,21 @@ export class BatchesSubscriber {
   onCreditNoteCreating({ creditNoteDTO, trx }: ICreditNoteCreatingPayload) {
     return this.validators.validateEntriesBatches(creditNoteDTO.entries, {
       trx,
+      requireBatchAllocations: Boolean(creditNoteDTO.open),
     });
   }
 
   @OnEvent(events.creditNote.onEditing, { suppressErrors: false })
-  onCreditNoteEditing({ creditNoteEditDTO, trx }: ICreditNoteEditingPayload) {
+  onCreditNoteEditing({
+    creditNoteEditDTO,
+    oldCreditNote,
+    trx,
+  }: ICreditNoteEditingPayload) {
     return this.validators.validateEntriesBatches(creditNoteEditDTO.entries, {
       trx,
+      requireBatchAllocations: Boolean(
+        creditNoteEditDTO.open || oldCreditNote?.openedAt,
+      ),
     });
   }
 

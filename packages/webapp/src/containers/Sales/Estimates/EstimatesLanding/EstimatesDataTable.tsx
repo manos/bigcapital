@@ -18,6 +18,7 @@ import { isSmallTableSize, TABLES } from '@/constants/tables';
 import { withAlertActions } from '@/containers/Alert/withAlertActions';
 import { withDialogActions } from '@/containers/Dialog/withDialogActions';
 import { withDrawerActions } from '@/containers/Drawer/withDrawerActions';
+import { useDuplicateEstimateAction } from '@/hooks/utils';
 
 const Table = createDashboardListTable({
   tableName: TABLES.ESTIMATES,
@@ -61,6 +62,11 @@ function EstimatesDataTableInner({
   const handleEditEstimate = (estimate: EstimateTableRow) => {
     history.push(`/estimates/${estimate.id}/edit`);
   };
+
+  const { duplicateEstimate } = useDuplicateEstimateAction();
+  const handleDuplicateEstimate = ({ id }: EstimateTableRow) => {
+    duplicateEstimate(id);
+  };
   const handleDeleteEstimate = ({ id }: EstimateTableRow) => {
     openAlert('estimate-delete', { estimateId: id });
   };
@@ -100,6 +106,7 @@ function EstimatesDataTableInner({
   const actions = {
     onApprove: handleApproveEstimate,
     onEdit: handleEditEstimate,
+    onDuplicate: handleDuplicateEstimate,
     onReject: handleRejectEstimate,
     onDeliver: handleDeliverEstimate,
     onDelete: handleDeleteEstimate,

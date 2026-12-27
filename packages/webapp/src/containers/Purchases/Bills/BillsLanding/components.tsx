@@ -19,6 +19,7 @@ export type BillTableRow = NonNullable<BillsListResponse['data']>[number];
 
 interface BillActionsPayload {
   onEdit: (bill: BillTableRow) => void;
+  onDuplicate: (bill: BillTableRow) => void;
   onOpen: (bill: BillTableRow) => void;
   onDelete: (bill: BillTableRow) => void;
   onQuick: (bill: BillTableRow) => void;
@@ -35,6 +36,7 @@ interface ActionsMenuProps {
 export function ActionsMenu({
   payload: {
     onEdit,
+    onDuplicate,
     onOpen,
     onDelete,
     onQuick,
@@ -61,6 +63,15 @@ export function ActionsMenu({
           text={intl.get('edit_bill')}
           onClick={safeCallback(onEdit, original)}
         />
+      </Can>
+      <Can I={BillAction.Create} a={AbilitySubject.Bill}>
+        <MenuItem
+          icon={<Icon icon="content-copy" iconSize={16} />}
+          text={intl.get('duplicate')}
+          onClick={safeCallback(onDuplicate, original)}
+        />
+      </Can>
+      <Can I={BillAction.Edit} a={AbilitySubject.Bill}>
         <MenuItem
           icon={<Icon icon="convert_to" />}
           text={intl.get('bill.convert_to_credit_note')}

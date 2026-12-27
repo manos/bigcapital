@@ -1,4 +1,5 @@
 import {
+  rawRequest,
   fetchSaleEstimates,
   fetchSaleEstimate,
   createSaleEstimate,
@@ -191,6 +192,27 @@ export function useDeliverEstimate(
     onSuccess: (_data, id) => {
       commonInvalidateQueries(queryClient);
       queryClient.invalidateQueries({ queryKey: estimatesKeys.detail(id) });
+    },
+  });
+}
+
+export function useDuplicateEstimate(
+  props?: UseMutationOptions<{ id: number }, Error, number>,
+) {
+  const queryClient = useQueryClient();
+  const fetcher = useApiFetcher({ enableCamelCaseTransform: true });
+
+  return useMutation({
+    ...props,
+    mutationFn: (estimateId: number) =>
+      rawRequest<{ id: number }>(
+        fetcher,
+        'POST',
+        `/api/sale-estimates/${estimateId}/duplicate`,
+      ),
+    onSuccess: () => {
+      commonInvalidateQueries(queryClient);
+      queryClient.invalidateQueries({ queryKey: settingsKeys.estimates() });
     },
   });
 }

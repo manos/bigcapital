@@ -227,6 +227,31 @@ export class SaleEstimatesController {
     return this.saleEstimatesApplication.deliverSaleEstimate(saleEstimateId);
   }
 
+  @Post(':id/duplicate')
+  @RequirePermission(SaleEstimateAction.Create, AbilitySubject.SaleEstimate)
+  @ApiOperation({
+    summary: 'Duplicate the given sale estimate.',
+    description:
+      'Creates a draft copy of the sale estimate with the same customer, line items, notes, terms and conditions, discount and adjustment, dated today and numbered with the next unused estimate number. Attachments and approval status are not copied.',
+  })
+  @ApiResponse({
+    status: 201,
+    description: 'The sale estimate has been successfully duplicated.',
+    schema: { $ref: getSchemaPath(SaleEstimateResponseDto) },
+  })
+  @ApiResponse({ status: 404, description: 'Sale estimate not found.' })
+  @ApiParam({
+    name: 'id',
+    required: true,
+    type: Number,
+    description: 'The sale estimate id',
+  })
+  public duplicateSaleEstimate(
+    @Param('id', ParseIntPipe) saleEstimateId: number,
+  ): Promise<SaleEstimate> {
+    return this.saleEstimatesApplication.duplicateSaleEstimate(saleEstimateId);
+  }
+
   @Put(':id/approve')
   @RequirePermission(SaleEstimateAction.Edit, AbilitySubject.SaleEstimate)
   @ApiOperation({ summary: 'Approve the given sale estimate.' })

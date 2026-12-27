@@ -25,6 +25,7 @@ export interface IEntryBatchReference {
 interface IValidateBatchesEntriesOptions {
   trx?: Knex.Transaction;
   checkAvailability?: boolean;
+  requireBatchAllocations?: boolean;
   referenceType?: string;
   referenceId?: number;
   warehouseId?: number;
@@ -117,33 +118,38 @@ export class BatchesValidators {
     entries: IEntryBatchReference[],
     options: IValidateBatchesEntriesOptions = {},
   ): Promise<void> {
-    const unassigned = entries
-      .map((entry, position) => ({ entry, index: entry.index ?? position + 1 }))
-      .filter(
-        ({ entry }) =>
-          entry.itemId != null && !entry.batchId && !entry.batches?.length,
-      );
-
-    if (unassigned.length) {
-      const trackedItems = await this.itemModel()
-        .query(options.trx)
-        .select('id')
-        .where({ type: 'inventory', inventoryTracking: 'batches' })
-        .whereIn(
-          'id',
-          unassigned.map(({ entry }) => entry.itemId),
+    if (options.requireBatchAllocations !== false) {
+      const unassigned = entries
+        .map((entry, position) => ({
+          entry,
+          index: entry.index ?? position + 1,
+        }))
+        .filter(
+          ({ entry }) =>
+            entry.itemId != null && !entry.batchId && !entry.batches?.length,
         );
-      const trackedIds = new Set(trackedItems.map((item) => item.id));
-      const entryIndexes = unassigned
-        .filter(({ entry }) => trackedIds.has(entry.itemId))
-        .map(({ index }) => index);
 
-      if (entryIndexes.length) {
-        throw new ServiceError(
-          BATCHES_ERRORS.BATCH_ALLOCATIONS_REQUIRED,
-          'Make sure you have added batches for the items that have batch tracking enabled.',
-          { entryIndexes },
-        );
+      if (unassigned.length) {
+        const trackedItems = await this.itemModel()
+          .query(options.trx)
+          .select('id')
+          .where({ type: 'inventory', inventoryTracking: 'batches' })
+          .whereIn(
+            'id',
+            unassigned.map(({ entry }) => entry.itemId),
+          );
+        const trackedIds = new Set(trackedItems.map((item) => item.id));
+        const entryIndexes = unassigned
+          .filter(({ entry }) => trackedIds.has(entry.itemId))
+          .map(({ index }) => index);
+
+        if (entryIndexes.length) {
+          throw new ServiceError(
+            BATCHES_ERRORS.BATCH_ALLOCATIONS_REQUIRED,
+            'Make sure you have added batches for the items that have batch tracking enabled.',
+            { entryIndexes },
+          );
+        }
       }
     }
     const normalizedEntries = entries.map((entry) => {

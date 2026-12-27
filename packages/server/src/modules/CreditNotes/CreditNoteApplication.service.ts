@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { CreateCreditNoteService } from './commands/CreateCreditNote.service';
+import { DuplicateCreditNote } from './commands/DuplicateCreditNote.service';
 import { DeleteCreditNoteService } from './commands/DeleteCreditNote.service';
 import { EditCreditNoteService } from './commands/EditCreditNote.service';
 import { OpenCreditNoteService } from './commands/OpenCreditNote.service';
@@ -19,6 +20,7 @@ import { CreditNoteMailOptionsDTO } from './types/CreditNotes.types';
 export class CreditNoteApplication {
   constructor(
     private readonly createCreditNoteService: CreateCreditNoteService,
+    private readonly duplicateCreditNoteService: DuplicateCreditNote,
     private readonly editCreditNoteService: EditCreditNoteService,
     private readonly openCreditNoteService: OpenCreditNoteService,
     private readonly deleteCreditNoteService: DeleteCreditNoteService,
@@ -61,6 +63,15 @@ export class CreditNoteApplication {
    */
   openCreditNote(creditNoteId: number) {
     return this.openCreditNoteService.openCreditNote(creditNoteId);
+  }
+
+  /**
+   * Duplicates a credit note as a new draft credit note.
+   * @param {number} creditNoteId
+   * @returns {Promise<CreditNote>}
+   */
+  duplicateCreditNote(creditNoteId: number) {
+    return this.duplicateCreditNoteService.duplicateCreditNote(creditNoteId);
   }
 
   /**

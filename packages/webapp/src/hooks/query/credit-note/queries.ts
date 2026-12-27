@@ -1,4 +1,5 @@
 import {
+  rawRequest,
   fetchCreditNotes,
   fetchCreditNote,
   fetchCreditNoteState,
@@ -305,6 +306,26 @@ export function useOpenCreditNote(
     onSuccess: (_data, id) => {
       commonInvalidateQueries(queryClient);
       queryClient.invalidateQueries({ queryKey: creditNotesKeys.detail(id) });
+    },
+  });
+}
+
+export function useDuplicateCreditNote(
+  props?: UseMutationOptions<{ id: number }, Error, number>,
+) {
+  const queryClient = useQueryClient();
+  const fetcher = useApiFetcher({ enableCamelCaseTransform: true });
+
+  return useMutation({
+    ...props,
+    mutationFn: (creditNoteId: number) =>
+      rawRequest<{ id: number }>(
+        fetcher,
+        'POST',
+        `/api/credit-notes/${creditNoteId}/duplicate`,
+      ),
+    onSuccess: () => {
+      commonInvalidateQueries(queryClient);
     },
   });
 }

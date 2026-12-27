@@ -1,4 +1,5 @@
 import {
+  rawRequest,
   fetchSaleInvoices,
   fetchSaleInvoice,
   createSaleInvoice,
@@ -211,6 +212,26 @@ export function useDeliverInvoice(
       queryClient.invalidateQueries({
         queryKey: invoicesKeys.detail(invoiceId),
       });
+      commonInvalidateQueries(queryClient);
+    },
+  });
+}
+
+export function useDuplicateInvoice(
+  props?: UseMutationOptions<{ id: number }, Error, number>,
+) {
+  const queryClient = useQueryClient();
+  const fetcher = useApiFetcher({ enableCamelCaseTransform: true });
+
+  return useMutation({
+    ...props,
+    mutationFn: (invoiceId: number) =>
+      rawRequest<{ id: number }>(
+        fetcher,
+        'POST',
+        `/api/sale-invoices/${invoiceId}/duplicate`,
+      ),
+    onSuccess: () => {
       commonInvalidateQueries(queryClient);
     },
   });

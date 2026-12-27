@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { CreateManualJournalService } from './commands/CreateManualJournal.service';
+import { DuplicateManualJournal } from './commands/DuplicateManualJournal.service';
 import { EditManualJournal } from './commands/EditManualJournal.service';
 import { PublishManualJournal } from './commands/PublishManualJournal.service';
 import { GetManualJournal } from './queries/GetManualJournal.service';
@@ -18,6 +19,7 @@ import { ValidateBulkDeleteManualJournalsService } from './ValidateBulkDeleteMan
 export class ManualJournalsApplication {
   constructor(
     private createManualJournalService: CreateManualJournalService,
+    private duplicateManualJournalService: DuplicateManualJournal,
     private editManualJournalService: EditManualJournal,
     private deleteManualJournalService: DeleteManualJournalService,
     private publishManualJournalService: PublishManualJournal,
@@ -91,6 +93,16 @@ export class ManualJournalsApplication {
    */
   public publishManualJournal = (manualJournalId: number) => {
     return this.publishManualJournalService.publishManualJournal(
+      manualJournalId,
+    );
+  };
+
+  /**
+   * Duplicates the given manual journal as a new draft journal.
+   * @param {number} manualJournalId - Manual journal id.
+   */
+  public duplicateManualJournal = (manualJournalId: number) => {
+    return this.duplicateManualJournalService.duplicateManualJournal(
       manualJournalId,
     );
   };

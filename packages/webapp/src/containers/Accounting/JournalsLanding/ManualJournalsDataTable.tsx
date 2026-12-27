@@ -16,6 +16,7 @@ import { DRAWERS } from '@/constants/drawers';
 import { isSmallTableSize, TABLES } from '@/constants/tables';
 import { withAlertActions } from '@/containers/Alert/withAlertActions';
 import { withDrawerActions } from '@/containers/Drawer/withDrawerActions';
+import { useDuplicateJournalAction } from '@/hooks/utils';
 
 const Table = createDashboardListTable({
   tableName: TABLES.MANUAL_JOURNALS,
@@ -74,6 +75,11 @@ function ManualJournalsDataTableInner({
   const handleEditJournal = ({ id }: ManualJournalTableRow) => {
     history.push(`/manual-journals/${id}/edit`);
   };
+
+  const { duplicateJournal } = useDuplicateJournalAction();
+  const handleDuplicateJournal = ({ id }: ManualJournalTableRow) => {
+    duplicateJournal(id);
+  };
   // Handle the journal delete action.
   const handleDeleteJournal = ({ id }: ManualJournalTableRow) => {
     openAlert('journal-delete', { manualJournalId: id });
@@ -106,6 +112,7 @@ function ManualJournalsDataTableInner({
         onDelete: handleDeleteJournal,
         onPublish: handlePublishJournal,
         onEdit: handleEditJournal,
+        onDuplicate: handleDuplicateJournal,
         onViewDetails: handleViewDetailJournal,
       }}
     />

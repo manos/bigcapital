@@ -31,6 +31,7 @@ import {
   withDrawerActions,
   WithDrawerActionsProps,
 } from '@/containers/Drawer/withDrawerActions';
+import { useDuplicateCreditNoteAction } from '@/hooks/utils';
 
 interface CreditNoteDetailActionsBarInnerProps
   extends WithDialogActionsProps,
@@ -54,6 +55,7 @@ function CreditNoteDetailActionsBarInner({
   const { creditNoteId, creditNote } = useCreditNoteDetailDrawerContext();
 
   const history = useHistory();
+  const { duplicateCreditNote, isDuplicating } = useDuplicateCreditNoteAction();
 
   if (!creditNote) {
     return null;
@@ -63,6 +65,14 @@ function CreditNoteDetailActionsBarInner({
   const handleEditCreditNote = () => {
     history.push(`/credit-notes/${creditNoteId}/edit`);
     closeDrawer(DRAWERS.CREDIT_NOTE_DETAILS);
+  };
+
+  // Handle duplicate credit note.
+  const handleDuplicateCreditNote = () => {
+    if (!creditNoteId) return;
+    duplicateCreditNote(creditNoteId, () =>
+      closeDrawer(DRAWERS.CREDIT_NOTE_DETAILS),
+    );
   };
 
   const handleRefundCreditNote = () => {
@@ -97,6 +107,16 @@ function CreditNoteDetailActionsBarInner({
             icon={<Icon icon="pen-18" />}
             text={<T id={'credit_note.action.edit_credit_note'} />}
             onClick={handleEditCreditNote}
+          />
+          <NavbarDivider />
+        </Can>
+        <Can I={CreditNoteAction.Create} a={AbilitySubject.CreditNote}>
+          <Button
+            className={Classes.MINIMAL}
+            icon={<Icon icon="content-copy" iconSize={16} />}
+            text={<T id={'duplicate'} />}
+            onClick={handleDuplicateCreditNote}
+            disabled={isDuplicating}
           />
           <NavbarDivider />
         </Can>

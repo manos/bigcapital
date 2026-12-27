@@ -57,6 +57,7 @@ export type ExpenseTableRow = Omit<Expense, 'categories'> & {
 interface ActionsMenuPayload {
   onPublish: (expense: ExpenseTableRow) => void;
   onEdit: (expense: ExpenseTableRow) => void;
+  onDuplicate: (expense: ExpenseTableRow) => void;
   onDelete: (expense: ExpenseTableRow) => void;
   onViewDetails: (expense: ExpenseTableRow) => void;
 }
@@ -78,7 +79,7 @@ export function DescriptionAccessor(row: ExpenseTableRow): ReactNode {
  */
 export function ActionsMenu({
   row: { original },
-  payload: { onPublish, onEdit, onDelete, onViewDetails },
+  payload: { onPublish, onEdit, onDuplicate, onDelete, onViewDetails },
 }: ActionsMenuProps) {
   return (
     <Menu>
@@ -102,6 +103,13 @@ export function ActionsMenu({
           icon={<Icon icon="pen-18" />}
           text={intl.get('edit_expense')}
           onClick={safeCallback(onEdit, original)}
+        />
+      </Can>
+      <Can I={ExpenseAction.Create} a={AbilitySubject.Expense}>
+        <MenuItem
+          icon={<Icon icon="content-copy" iconSize={16} />}
+          text={intl.get('duplicate')}
+          onClick={safeCallback(onDuplicate, original)}
         />
       </Can>
       <Can I={ExpenseAction.Delete} a={AbilitySubject.Expense}>

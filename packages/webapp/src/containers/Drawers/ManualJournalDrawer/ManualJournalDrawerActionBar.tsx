@@ -25,6 +25,7 @@ import {
   withDrawerActions,
   WithDrawerActionsProps,
 } from '@/containers/Drawer/withDrawerActions';
+import { useDuplicateJournalAction } from '@/hooks/utils';
 
 interface ManualJournalDrawerActionBarInnerProps
   extends WithAlertActionsProps,
@@ -43,10 +44,20 @@ function ManualJournalDrawerActionBarInner({
   const history = useHistory();
   const { manualJournalId } = useManualJournalDrawerContext();
 
+  const { duplicateJournal, isDuplicating } = useDuplicateJournalAction();
+
   // Handle edit manual journal action.
   const handleEditManualJournal = () => {
     history.push(`/manual-journals/${manualJournalId}/edit`);
     closeDrawer(DRAWERS.JOURNAL_DETAILS);
+  };
+
+  // Handle duplicate manual journal action.
+  const handleDuplicateManualJournal = () => {
+    if (!manualJournalId) return;
+    duplicateJournal(manualJournalId, () =>
+      closeDrawer(DRAWERS.JOURNAL_DETAILS),
+    );
   };
 
   // Handle manual journal delete action.
@@ -63,6 +74,16 @@ function ManualJournalDrawerActionBarInner({
             icon={<Icon icon="pen-18" />}
             text={<T id={'edit_journal'} />}
             onClick={handleEditManualJournal}
+          />
+        </Can>
+        <Can I={ManualJournalAction.Create} a={AbilitySubject.ManualJournal}>
+          <NavbarDivider />
+          <Button
+            className={Classes.MINIMAL}
+            icon={<Icon icon="content-copy" iconSize={16} />}
+            text={<T id={'duplicate'} />}
+            onClick={handleDuplicateManualJournal}
+            disabled={isDuplicating}
           />
         </Can>
         <Can I={ManualJournalAction.Delete} a={AbilitySubject.ManualJournal}>

@@ -5,10 +5,13 @@ import {
   NavbarGroup,
   Intent,
   Alignment,
+  Position,
+  Tooltip,
 } from '@blueprintjs/core';
 import * as FF from 'fp-ts/function';
 import { isEmpty } from 'lodash';
 import React from 'react';
+import intl from 'react-intl-universal';
 import { useHistory } from 'react-router-dom';
 import { useBillsListContext } from './BillsListProvider';
 import { useBulkDeleteBillsDialog } from './hooks/use-bulk-delete-bills-dialog';
@@ -34,6 +37,7 @@ import { withDialogActions } from '@/containers/Dialog/withDialogActions';
 import { useSaveSettings } from '@/hooks/query';
 import { useRefreshBills } from '@/hooks/query/bills';
 import { useDownloadExportPdf } from '@/hooks/query/FinancialReports/use-export-pdf';
+import { useDuplicateBillAction } from '@/hooks/utils';
 
 interface WithBillsActionsProps {
   setBillsTableState: (state: Record<string, any>) => void;
@@ -97,10 +101,33 @@ function BillActionsBar({
     openBulkDeleteDialog(billsSelectedRows);
   };
 
+  const { duplicateBill, isDuplicating } = useDuplicateBillAction();
+  const isSingleSelection = billsSelectedRows.length === 1;
+  const handleDuplicate = () => {
+    if (isSingleSelection) {
+      duplicateBill(billsSelectedRows[0]);
+    }
+  };
+
   if (!isEmpty(billsSelectedRows)) {
     return (
       <DashboardActionsBar>
         <NavbarGroup>
+          <Can I={BillAction.Create} a={AbilitySubject.Bill}>
+            <Tooltip
+              content={intl.get('select_a_single_bill_to_duplicate')}
+              disabled={isSingleSelection}
+              position={Position.BOTTOM}
+            >
+              <Button
+                className={Classes.MINIMAL}
+                icon={<Icon icon="content-copy" iconSize={16} />}
+                text={<T id={'duplicate'} />}
+                onClick={handleDuplicate}
+                disabled={!isSingleSelection || isDuplicating}
+              />
+            </Tooltip>
+          </Can>
           <Button
             className={Classes.MINIMAL}
             icon={<Icon icon="trash-16" iconSize={16} />}

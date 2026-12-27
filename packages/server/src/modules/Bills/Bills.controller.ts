@@ -14,6 +14,7 @@ import {
   Put,
   Patch,
   Param,
+  ParseIntPipe,
   Delete,
   Get,
   Query,
@@ -202,6 +203,29 @@ export class BillsController {
   })
   openBill(@Param('id') billId: number) {
     return this.billsApplication.openBill(billId);
+  }
+
+  @Post(':id/duplicate')
+  @RequirePermission(BillAction.Create, AbilitySubject.Bill)
+  @ApiOperation({
+    summary: 'Duplicate the given bill.',
+    description:
+      'Creates a draft copy of the bill with the same vendor, line items, note, discount and adjustment, dated today and numbered with the next unused bill number. Payments, applied credits and attachments are not copied.',
+  })
+  @ApiResponse({
+    status: 201,
+    description: 'The bill has been successfully duplicated.',
+    schema: { $ref: getSchemaPath(BillResponseDto) },
+  })
+  @ApiResponse({ status: 404, description: 'Bill not found.' })
+  @ApiParam({
+    name: 'id',
+    required: true,
+    type: Number,
+    description: 'The bill id',
+  })
+  duplicateBill(@Param('id', ParseIntPipe) billId: number) {
+    return this.billsApplication.duplicateBill(billId);
   }
 
   @Get('due')

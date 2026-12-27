@@ -24,7 +24,11 @@ export function MakeJournalEntriesPage() {
       : undefined);
 
   return (
-    <MakeJournalProvider journalId={journalId} templateId={templateId}>
+    <MakeJournalProvider
+      key={journalId ?? 'new'}
+      journalId={journalId}
+      templateId={templateId}
+    >
       <MakeJournalEntriesForm />
     </MakeJournalProvider>
   );

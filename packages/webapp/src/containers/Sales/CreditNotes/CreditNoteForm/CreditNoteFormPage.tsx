@@ -17,7 +17,10 @@ export function CreditNoteFormPage() {
   const idAsInteger = id ? parseInt(id, 10) : undefined;
 
   return (
-    <CreditNoteFormProvider creditNoteId={idAsInteger}>
+    <CreditNoteFormProvider
+      key={idAsInteger ?? 'new'}
+      creditNoteId={idAsInteger}
+    >
       <AutoExchangeRateProvider>
         <CreditNoteFormPageContent />
       </AutoExchangeRateProvider>

@@ -15,6 +15,7 @@ export type CreditNoteTableRow = NonNullable<
 
 interface CreditNoteActionsPayload {
   onEdit: (creditNote: CreditNoteTableRow) => void;
+  onDuplicate: (creditNote: CreditNoteTableRow) => void;
   onDelete: (creditNote: CreditNoteTableRow) => void;
   onRefund: (creditNote: CreditNoteTableRow) => void;
   onOpen: (creditNote: CreditNoteTableRow) => void;
@@ -31,6 +32,7 @@ interface ActionsMenuProps {
 export function ActionsMenu({
   payload: {
     onEdit,
+    onDuplicate,
     onDelete,
     onRefund,
     onOpen,
@@ -54,6 +56,15 @@ export function ActionsMenu({
           text={intl.get('credit_note.action.edit_credit_note')}
           onClick={safeCallback(onEdit, original)}
         />
+      </Can>
+      <Can I={CreditNoteAction.Create} a={AbilitySubject.CreditNote}>
+        <MenuItem
+          icon={<Icon icon="content-copy" iconSize={16} />}
+          text={intl.get('duplicate')}
+          onClick={safeCallback(onDuplicate, original)}
+        />
+      </Can>
+      <Can I={CreditNoteAction.Edit} a={AbilitySubject.CreditNote}>
         <If condition={!!original.isDraft}>
           <MenuItem
             icon={<Icon icon={'check'} iconSize={18} />}

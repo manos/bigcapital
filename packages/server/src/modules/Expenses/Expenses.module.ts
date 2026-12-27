@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
 import { CreateExpense } from './commands/CreateExpense.service';
 import { DeleteExpense } from './commands/DeleteExpense.service';
+import { DuplicateExpense } from './commands/DuplicateExpense.service';
 import { EditExpense } from './commands/EditExpense.service';
 import { PublishExpense } from './commands/PublishExpense.service';
 import { ExpensesController } from './Expenses.controller';
@@ -27,6 +28,7 @@ import { ValidateBulkDeleteExpensesService } from './ValidateBulkDeleteExpenses.
   exports: [CreateExpense, ExpensesExportable, ExpensesImportable],
   providers: [
     CreateExpense,
+    DuplicateExpense,
     ExpenseDTOTransformer,
     CommandExpenseValidator,
     EditExpense,

@@ -2,6 +2,7 @@ import { Module } from '@nestjs/common';
 import { BillsApplication } from './Bills.application';
 import { CreateBill } from './commands/CreateBill.service';
 import { DeleteBill } from './commands/DeleteBill.service';
+import { DuplicateBill } from './commands/DuplicateBill.service';
 import { GetBill } from './queries/GetBill';
 import { BillDTOTransformer } from './commands/BillDTOTransformer.service';
 import { EditBillService } from './commands/EditBill.service';
@@ -55,6 +56,7 @@ import { BatchAllocationsIntegrationModule } from '../TransactionItemEntry/integ
     ItemEntriesTaxTransactions,
     BranchesSettingsService,
     CreateBill,
+    DuplicateBill,
     EditBillService,
     GetDueBills,
     OpenBillService,

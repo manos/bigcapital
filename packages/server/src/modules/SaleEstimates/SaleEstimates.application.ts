@@ -8,6 +8,7 @@ import { EditSaleEstimate } from './commands/EditSaleEstimate.service';
 import { DeleteSaleEstimate } from './commands/DeleteSaleEstimate.service';
 import { GetSaleEstimate } from './queries/GetSaleEstimate.service';
 import { DeliverSaleEstimateService } from './commands/DeliverSaleEstimate.service';
+import { DuplicateSaleEstimate } from './commands/DuplicateSaleEstimate.service';
 import { ApproveSaleEstimateService } from './commands/ApproveSaleEstimate.service';
 import { RejectSaleEstimateService } from './commands/RejectSaleEstimate.service';
 import { SendSaleEstimateMail } from './commands/SendSaleEstimateMail';
@@ -27,6 +28,7 @@ import { SaleEstimateSmsNotification } from './SaleEstimateSmsNotification';
 export class SaleEstimatesApplication {
   constructor(
     private readonly createSaleEstimateService: CreateSaleEstimate,
+    private readonly duplicateSaleEstimateService: DuplicateSaleEstimate,
     private readonly editSaleEstimateService: EditSaleEstimate,
     private readonly deleteSaleEstimateService: DeleteSaleEstimate,
     private readonly getSaleEstimateService: GetSaleEstimate,
@@ -123,6 +125,16 @@ export class SaleEstimatesApplication {
    */
   public deliverSaleEstimate(saleEstimateId: number) {
     return this.deliverSaleEstimateService.deliverSaleEstimate(saleEstimateId);
+  }
+
+  /**
+   * Duplicates the given sale estimate as a new draft estimate.
+   * @param {number} saleEstimateId - Sale estimate id.
+   */
+  public duplicateSaleEstimate(saleEstimateId: number) {
+    return this.duplicateSaleEstimateService.duplicateSaleEstimate(
+      saleEstimateId,
+    );
   }
 
   /**

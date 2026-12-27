@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 import { CreateManualJournalService } from './commands/CreateManualJournal.service';
+import { DuplicateManualJournal } from './commands/DuplicateManualJournal.service';
 import { EditManualJournal } from './commands/EditManualJournal.service';
 import { DeleteManualJournalService } from './commands/DeleteManualJournal.service';
 import { PublishManualJournal } from './commands/PublishManualJournal.service';
@@ -38,6 +39,7 @@ import { ManualJournalProject } from './models/ManualJournalProject';
   controllers: [ManualJournalsController],
   providers: [
     CreateManualJournalService,
+    DuplicateManualJournal,
     EditManualJournal,
     DeleteManualJournalService,
     PublishManualJournal,

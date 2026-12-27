@@ -1,4 +1,5 @@
 import {
+  rawRequest,
   fetchExpenses,
   fetchExpense,
   createExpense,
@@ -127,6 +128,26 @@ export function usePublishExpense(
     mutationFn: (id: number) => publishExpense(fetcher, id),
     onSuccess: (_res, id) => {
       queryClient.invalidateQueries({ queryKey: expensesKeys.detail(id) });
+      commonInvalidateQueries(queryClient);
+    },
+  });
+}
+
+export function useDuplicateExpense(
+  props?: UseMutationOptions<{ id: number }, Error, number>,
+) {
+  const queryClient = useQueryClient();
+  const fetcher = useApiFetcher({ enableCamelCaseTransform: true });
+
+  return useMutation({
+    ...props,
+    mutationFn: (expenseId: number) =>
+      rawRequest<{ id: number }>(
+        fetcher,
+        'POST',
+        `/api/expenses/${expenseId}/duplicate`,
+      ),
+    onSuccess: () => {
       commonInvalidateQueries(queryClient);
     },
   });

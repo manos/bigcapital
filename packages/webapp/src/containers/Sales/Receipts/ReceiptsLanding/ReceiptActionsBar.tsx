@@ -7,6 +7,8 @@ import {
   MenuDivider,
   MenuItem,
   Alignment,
+  Position,
+  Tooltip,
 } from '@blueprintjs/core';
 import * as FF from 'fp-ts/function';
 import { isEmpty } from 'lodash';
@@ -49,6 +51,7 @@ import { useSaveSettings } from '@/hooks/query';
 import { useDownloadExportPdf } from '@/hooks/query/FinancialReports/use-export-pdf';
 import { useRefreshReceipts } from '@/hooks/query/receipts';
 import { useAbilityContext } from '@/hooks/utils/useAbilityContext';
+import { useDuplicateReceiptAction } from '@/hooks/utils';
 
 interface ReceiptActionsBarProps
   extends Pick<WithReceiptsProps, 'receiptSelectedRows'>,
@@ -145,6 +148,14 @@ function ReceiptActionsBarInner({
   const { openBulkDeleteDialog, isValidatingBulkDeleteReceipts } =
     useBulkDeleteReceiptsDialog();
 
+  const { duplicateReceipt, isDuplicating } = useDuplicateReceiptAction();
+  const isSingleSelection = receiptSelectedRows.length === 1;
+  const handleDuplicate = () => {
+    if (isSingleSelection) {
+      duplicateReceipt(receiptSelectedRows[0]);
+    }
+  };
+
   if (!isEmpty(receiptSelectedRows)) {
     const handleBulkDelete = () => {
       openBulkDeleteDialog(receiptSelectedRows);
@@ -152,6 +163,21 @@ function ReceiptActionsBarInner({
     return (
       <DashboardActionsBar>
         <NavbarGroup>
+          <Can I={SaleReceiptAction.Create} a={AbilitySubject.Receipt}>
+            <Tooltip
+              content={intl.get('select_a_single_receipt_to_duplicate')}
+              disabled={isSingleSelection}
+              position={Position.BOTTOM}
+            >
+              <Button
+                className={Classes.MINIMAL}
+                icon={<Icon icon="content-copy" iconSize={16} />}
+                text={<T id={'duplicate'} />}
+                onClick={handleDuplicate}
+                disabled={!isSingleSelection || isDuplicating}
+              />
+            </Tooltip>
+          </Can>
           <Button
             className={Classes.MINIMAL}
             icon={<Icon icon="trash-16" iconSize={16} />}

@@ -1,4 +1,5 @@
 import {
+  rawRequest,
   fetchBills,
   fetchBill,
   createBill,
@@ -85,6 +86,26 @@ export function useOpenBill(props?: UseMutationOptions<void, Error, number>) {
     onSuccess: (_data, id) => {
       commonInvalidateQueries(queryClient);
       queryClient.invalidateQueries({ queryKey: billsKeys.detail(id) });
+    },
+  });
+}
+
+export function useDuplicateBill(
+  props?: UseMutationOptions<{ id: number }, Error, number>,
+) {
+  const queryClient = useQueryClient();
+  const fetcher = useApiFetcher({ enableCamelCaseTransform: true });
+
+  return useMutation({
+    ...props,
+    mutationFn: (billId: number) =>
+      rawRequest<{ id: number }>(
+        fetcher,
+        'POST',
+        `/api/bills/${billId}/duplicate`,
+      ),
+    onSuccess: () => {
+      commonInvalidateQueries(queryClient);
     },
   });
 }

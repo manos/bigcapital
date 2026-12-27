@@ -50,6 +50,7 @@ interface AmountPopoverContentProps {
 interface ActionsMenuPayload {
   onPublish: (journal: ManualJournalTableRow) => void;
   onEdit: (journal: ManualJournalTableRow) => void;
+  onDuplicate: (journal: ManualJournalTableRow) => void;
   onDelete: (journal: ManualJournalTableRow) => void;
   onViewDetails: (journal: ManualJournalTableRow) => void;
 }
@@ -173,7 +174,7 @@ export const ActionsCell = (props: ActionsMenuProps) => {
  * Actions menu of the table.
  */
 export const ActionsMenu = ({
-  payload: { onPublish, onEdit, onDelete, onViewDetails },
+  payload: { onPublish, onEdit, onDuplicate, onDelete, onViewDetails },
   row: { original },
 }: ActionsMenuProps) => {
   return (
@@ -198,6 +199,13 @@ export const ActionsMenu = ({
           icon={<Icon icon="pen-18" />}
           text={intl.get('edit_journal')}
           onClick={safeCallback(onEdit, original)}
+        />
+      </Can>
+      <Can I={ManualJournalAction.Create} a={AbilitySubject.ManualJournal}>
+        <MenuItem
+          icon={<Icon icon="content-copy" iconSize={16} />}
+          text={intl.get('duplicate')}
+          onClick={safeCallback(onDuplicate, original)}
         />
       </Can>
       <Can I={ManualJournalAction.Delete} a={AbilitySubject.ManualJournal}>

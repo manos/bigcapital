@@ -38,6 +38,7 @@ import {
 } from '@/containers/Drawer/withDrawerActions';
 import { useFeatureCan } from '@/hooks/state';
 import { safeCallback } from '@/utils';
+import { useDuplicateBillAction } from '@/hooks/utils';
 
 interface BillDetailActionsBarInnerProps
   extends WithDialogActionsProps,
@@ -62,10 +63,18 @@ function BillDetailActionsBarInner({
   const { featureCan } = useFeatureCan();
   const isLandedCostEnabled = featureCan(Features.LandedCost);
 
+  const { duplicateBill, isDuplicating } = useDuplicateBillAction();
+
   // Handle edit bill.
   const onEditBill = () => {
     history.push(`/bills/${billId}/edit`);
     closeDrawer(DRAWERS.BILL_DETAILS);
+  };
+
+  // Handle duplicate bill.
+  const handleDuplicateBill = () => {
+    if (!billId) return;
+    duplicateBill(billId, () => closeDrawer(DRAWERS.BILL_DETAILS));
   };
 
   // Handle convert to vendor credit.
@@ -100,6 +109,16 @@ function BillDetailActionsBarInner({
             icon={<Icon icon="pen-18" />}
             text={<T id={'edit_bill'} />}
             onClick={safeCallback(onEditBill)}
+          />
+          <NavbarDivider />
+        </Can>
+        <Can I={BillAction.Create} a={AbilitySubject.Bill}>
+          <Button
+            className={Classes.MINIMAL}
+            icon={<Icon icon="content-copy" iconSize={16} />}
+            text={<T id={'duplicate'} />}
+            onClick={handleDuplicateBill}
+            disabled={isDuplicating}
           />
           <NavbarDivider />
         </Can>

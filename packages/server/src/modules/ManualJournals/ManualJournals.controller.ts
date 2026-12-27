@@ -4,6 +4,7 @@ import {
   Delete,
   Get,
   Param,
+  ParseIntPipe,
   Patch,
   Post,
   Put,
@@ -168,6 +169,33 @@ export class ManualJournalsController {
   })
   public publishManualJournal(@Param('id') manualJournalId: number) {
     return this.manualJournalsApplication.publishManualJournal(manualJournalId);
+  }
+
+  @Post(':id/duplicate')
+  @RequirePermission(ManualJournalAction.Create, AbilitySubject.ManualJournal)
+  @ApiOperation({
+    summary: 'Duplicate the given manual journal.',
+    description:
+      'Creates a draft copy of the manual journal with the same entries, accounts, contacts, tracking categories, description, reference and currency, dated today and numbered with the next unused journal number. Attachments and published status are not copied.',
+  })
+  @ApiResponse({
+    status: 201,
+    description: 'The manual journal has been successfully duplicated.',
+    schema: { $ref: getSchemaPath(ManualJournalResponseDto) },
+  })
+  @ApiResponse({ status: 404, description: 'The manual journal not found.' })
+  @ApiParam({
+    name: 'id',
+    required: true,
+    type: Number,
+    description: 'The manual journal id',
+  })
+  public duplicateManualJournal(
+    @Param('id', ParseIntPipe) manualJournalId: number,
+  ) {
+    return this.manualJournalsApplication.duplicateManualJournal(
+      manualJournalId,
+    );
   }
 
   @Get('projects')

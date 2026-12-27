@@ -1,4 +1,5 @@
 import {
+  rawRequest,
   fetchSaleReceipts,
   fetchSaleReceipt,
   createSaleReceipt,
@@ -162,6 +163,26 @@ export function useCloseReceipt(
     mutationFn: (id: number) => closeSaleReceipt(fetcher, id),
     onSuccess: (_data, id) => {
       queryClient.invalidateQueries({ queryKey: receiptsKeys.detail(id) });
+      commonInvalidateQueries(queryClient);
+    },
+  });
+}
+
+export function useDuplicateReceipt(
+  props?: UseMutationOptions<{ id: number }, Error, number>,
+) {
+  const queryClient = useQueryClient();
+  const fetcher = useApiFetcher({ enableCamelCaseTransform: true });
+
+  return useMutation({
+    ...props,
+    mutationFn: (receiptId: number) =>
+      rawRequest<{ id: number }>(
+        fetcher,
+        'POST',
+        `/api/sale-receipts/${receiptId}/duplicate`,
+      ),
+    onSuccess: () => {
       commonInvalidateQueries(queryClient);
     },
   });
