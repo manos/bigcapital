@@ -1,5 +1,7 @@
 import request = require('supertest');
-import { INestApplication } from '@nestjs/common';
+import { WorkerHost } from '@nestjs/bullmq';
+import { INestApplication, Scope } from '@nestjs/common';
+import { DiscoveryService } from '@nestjs/core';
 import { Test, TestingModule } from '@nestjs/testing';
 import { AppModule } from '../src/modules/App/App.module';
 
@@ -31,8 +33,24 @@ beforeAll(async () => {
   authenticatedUserId = signinResponse.body.user_id;
 });
 
+/** Stops the suite's queue workers before closing its Nest application. */
 afterAll(async () => {
-  await app.close();
+  try {
+    // Nest skips shutdown hooks on request-scoped providers, but their BullMQ
+    // workers keep consuming jobs from subsequent suites until explicitly closed.
+    const pending: Promise<void>[] = [];
+    for (const provider of app.get(DiscoveryService).getProviders()) {
+      if (
+        provider.scope === Scope.REQUEST &&
+        provider.instance instanceof WorkerHost
+      ) {
+        pending.push(provider.instance.onApplicationShutdown());
+      }
+    }
+    await Promise.all(pending);
+  } finally {
+    await app.close();
+  }
 });
 jest.retryTimes(3, { logErrorsBeforeRetry: true });
 
