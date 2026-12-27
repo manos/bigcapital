@@ -33,7 +33,7 @@ import { PageForm } from '@/components/PageForm';
 import { CLASSES } from '@/constants/classes';
 import { useCurrentOrganizationBaseCurrency } from '@/hooks/query';
 import {
-  getReturnPath,
+  navigateAfterSave,
   transactionNumber,
   type ReturnToLocationState,
 } from '@/utils';
@@ -164,7 +164,7 @@ function MakeJournalEntriesFormInner() {
       setSubmitting(false);
 
       if (submitPayload.redirect) {
-        history.push(getReturnPath(location, '/manual-journals'));
+        navigateAfterSave(history, location, '/manual-journals');
       }
       if (submitPayload.resetForm) {
         resetForm();

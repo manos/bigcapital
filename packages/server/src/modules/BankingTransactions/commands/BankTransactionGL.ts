@@ -3,6 +3,9 @@ import { BankTransaction } from '../models/BankTransaction';
 import { transformCashflowTransactionType } from '../utils';
 import { Ledger } from '@/modules/Ledger/Ledger';
 
+const round3 = (value: number): number =>
+  Math.round((value + Number.EPSILON) * 1000) / 1000;
+
 export class BankTransactionGL {
   private bankTransactionModel: BankTransaction;
   /**
@@ -84,14 +87,30 @@ export class BankTransactionGL {
    * @returns {ILedgerEntry[]}
    */
   private getJournalEntries(): ILedgerEntry[] {
-    const debitEntry = this.cashflowDebitGLEntry;
     const entries = this.bankTransactionModel.entries;
 
     if (entries && entries.length > 0) {
       const exchangeRate = this.bankTransactionModel.exchangeRate || 1;
+      const totalLocalAmount = round3(this.bankTransactionModel.localAmount);
       const commonEntry = this.commonEntry;
+
+      const bankEntry: ILedgerEntry = {
+        ...commonEntry,
+        accountId: this.bankTransactionModel.cashflowAccountId,
+        credit: this.bankTransactionModel.isCashCredit ? totalLocalAmount : 0,
+        debit: this.bankTransactionModel.isCashDebit ? totalLocalAmount : 0,
+        accountNormal:
+          this.bankTransactionModel?.cashflowAccount?.accountNormal,
+        index: 1,
+      };
+
+      let previousLinesSum = 0;
       const lineEntries: ILedgerEntry[] = entries.map((entry, idx) => {
-        const lineLocalAmount = entry.amount * exchangeRate;
+        const isLast = idx === entries.length - 1;
+        const lineLocalAmount = isLast
+          ? round3(totalLocalAmount - previousLinesSum)
+          : round3(entry.amount * exchangeRate);
+        previousLinesSum = round3(previousLinesSum + lineLocalAmount);
 
         return {
           ...commonEntry,
@@ -103,9 +122,10 @@ export class BankTransactionGL {
           index: idx + 2,
         };
       });
-      return [debitEntry, ...lineEntries];
+      return [bankEntry, ...lineEntries];
     }
 
+    const debitEntry = this.cashflowDebitGLEntry;
     const creditEntry = this.cashflowCreditGLEntry;
 
     return [debitEntry, creditEntry];

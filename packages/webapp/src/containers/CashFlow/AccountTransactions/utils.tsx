@@ -173,7 +173,12 @@ export function getRegisterTransactionActions(
 ): RegisterTransactionActions {
   const { referenceType, referenceId, transactionNumber } = row;
 
-  if (!referenceId) {
+  if (
+    !referenceId ||
+    row.isReconciled ||
+    row.status === 'matched' ||
+    row.status === 'categorized'
+  ) {
     return {};
   }
 

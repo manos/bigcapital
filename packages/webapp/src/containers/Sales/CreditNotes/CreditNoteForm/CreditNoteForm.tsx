@@ -32,7 +32,7 @@ import { PageForm } from '@/components/PageForm';
 import { isItemOrDescriptionEntry } from '@/containers/Entries/utils';
 import { useCurrentOrganizationBaseCurrency } from '@/hooks/query';
 import {
-  getReturnPath,
+  navigateAfterSave,
   orderingLinesIndexes,
   transactionNumber,
   safeSumBy,
@@ -131,7 +131,7 @@ function CreditNoteFormInner({}: CreditNoteFormInnerProps) {
       setSubmitting(false);
 
       if (submitPayload?.redirect) {
-        history.push(getReturnPath(location, '/credit-notes'));
+        navigateAfterSave(history, location, '/credit-notes');
       }
       if (submitPayload?.resetForm) {
         resetForm();

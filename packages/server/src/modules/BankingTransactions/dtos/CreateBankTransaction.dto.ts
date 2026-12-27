@@ -8,6 +8,7 @@ import {
   IsNotEmpty,
   IsNumber,
   IsOptional,
+  IsPositive,
   IsString,
   ValidateIf,
   ValidateNested,
@@ -32,7 +33,8 @@ export class CreateBankTransactionEntryDto {
   })
   @IsNotEmpty()
   @ToNumber()
-  @IsNumber()
+  @IsNumber({ maxDecimalPlaces: 2 })
+  @IsPositive()
   amount: number;
 
   @ApiPropertyOptional({

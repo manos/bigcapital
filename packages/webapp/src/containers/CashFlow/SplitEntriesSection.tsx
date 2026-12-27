@@ -32,9 +32,34 @@ export const createEmptySplitEntry = (): SplitEntryFormItem => ({
   description: '',
 });
 
+export const isSplitRowBlank = (entry?: Partial<SplitEntryFormItem>): boolean =>
+  (entry?.creditAccountId === '' || entry?.creditAccountId == null) &&
+  (entry?.amount === '' || entry?.amount == null) &&
+  !String(entry?.description ?? '').trim();
+
+const hasPositiveTwoDecimalAmount = (value: unknown): boolean => {
+  const num = Number(value);
+  return (
+    value !== '' &&
+    value != null &&
+    Number.isFinite(num) &&
+    num > 0 &&
+    Number(num.toFixed(2)) === num
+  );
+};
+
+export const isSplitRowPartial = (
+  entry?: Partial<SplitEntryFormItem>,
+): boolean => {
+  if (!entry || isSplitRowBlank(entry)) {
+    return false;
+  }
+  return !entry.creditAccountId || !hasPositiveTwoDecimalAmount(entry.amount);
+};
+
 /**
- * Checks whether a split-enabled cashflow form has fewer than 2 valid lines
- * or a non-zero remaining amount to the cent.
+ * Checks whether a split-enabled cashflow form has partially filled lines,
+ * fewer than 2 valid lines, or a non-zero remaining amount to the cent.
  */
 export function isSplitCashflowInvalid(
   values: Partial<SplitCashflowFormValues>,
@@ -43,18 +68,21 @@ export function isSplitCashflowInvalid(
     return false;
   }
   const entries = values.entries ?? [];
-  const validLines = entries.filter(
-    (entry) => Boolean(entry.creditAccountId) && Number(entry.amount) > 0,
-  );
-  if (validLines.length < 2) {
+  const nonBlankLines = entries.filter((entry) => !isSplitRowBlank(entry));
+
+  if (nonBlankLines.some((entry) => isSplitRowPartial(entry))) {
     return true;
   }
-  const transactionAmountCents = Math.round((Number(values.amount) || 0) * 100);
-  if (transactionAmountCents <= 0) {
+  if (nonBlankLines.length < 2) {
     return true;
   }
-  const linesTotalCents = Math.round(
-    entries.reduce((sum, entry) => sum + (Number(entry.amount) || 0), 0) * 100,
+  if (!hasPositiveTwoDecimalAmount(values.amount)) {
+    return true;
+  }
+  const transactionAmountCents = Math.round(Number(values.amount) * 100);
+  const linesTotalCents = nonBlankLines.reduce(
+    (sum, entry) => sum + Math.round(Number(entry.amount) * 100),
+    0,
   );
   return linesTotalCents !== transactionAmountCents;
 }
@@ -100,16 +128,23 @@ export function SplitEntriesSection({
   };
 
   const transactionAmount = Number(values.amount) || 0;
-  const linesTotal = entries.reduce(
+  const nonBlankLines = entries.filter((entry) => !isSplitRowBlank(entry));
+  const linesTotal = nonBlankLines.reduce(
     (sum, entry) => sum + (Number(entry.amount) || 0),
     0,
   );
   const transactionAmountCents = Math.round(transactionAmount * 100);
-  const linesTotalCents = Math.round(linesTotal * 100);
+  const linesTotalCents = nonBlankLines.reduce(
+    (sum, entry) => sum + Math.round((Number(entry.amount) || 0) * 100),
+    0,
+  );
   const remainingCents = transactionAmountCents - linesTotalCents;
   const remaining = remainingCents / 100;
-  const validLinesCount = entries.filter(
-    (entry) => Boolean(entry.creditAccountId) && Number(entry.amount) > 0,
+  const hasPartialLine = nonBlankLines.some((entry) =>
+    isSplitRowPartial(entry),
+  );
+  const validLinesCount = nonBlankLines.filter(
+    (entry) => !isSplitRowPartial(entry),
   ).length;
 
   return (
@@ -208,7 +243,11 @@ export function SplitEntriesSection({
             )}
           />
 
-          {validLinesCount < 2 ? (
+          {hasPartialLine ? (
+            <div className={styles.validationError}>
+              {intl.get('cash_flow_transaction.split_partial_line_error')}
+            </div>
+          ) : validLinesCount < 2 ? (
             <div className={styles.validationError}>
               {intl.get('cash_flow_transaction.split_min_lines_error')}
             </div>

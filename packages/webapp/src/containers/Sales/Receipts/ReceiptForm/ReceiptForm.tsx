@@ -34,7 +34,7 @@ import { withDashboardActions } from '@/containers/Dashboard/withDashboardAction
 import { isItemOrDescriptionEntry } from '@/containers/Entries/utils';
 import { useCurrentOrganizationBaseCurrency } from '@/hooks/query';
 import {
-  getReturnPath,
+  navigateAfterSave,
   orderingLinesIndexes,
   safeSumBy,
   transactionNumber,
@@ -134,7 +134,7 @@ function ReceiptFormRoot({}: ReceiptFormRootProps) {
       setSubmitting(false);
 
       if (submitPayload?.redirect) {
-        history.push(getReturnPath(location, '/receipts'));
+        navigateAfterSave(history, location, '/receipts');
       }
       if (submitPayload?.resetForm) {
         resetFormState({ resetForm, initialValues, values });

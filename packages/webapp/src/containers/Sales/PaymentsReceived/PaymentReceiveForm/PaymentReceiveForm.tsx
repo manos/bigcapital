@@ -40,7 +40,7 @@ import { PageForm } from '@/components/PageForm';
 import { withDialogActions } from '@/containers/Dialog/withDialogActions';
 import { useCurrentOrganizationBaseCurrency } from '@/hooks/query';
 import {
-  getReturnPath,
+  navigateAfterSave,
   transactionNumber,
   type ReturnToLocationState,
 } from '@/utils';
@@ -148,7 +148,7 @@ function PaymentReceiveFormRoot({ openDialog }: PaymentReceiveFormRootProps) {
       });
 
       if (submitPayload.redirect) {
-        history.push(getReturnPath(location, '/payments-received'));
+        navigateAfterSave(history, location, '/payments-received');
       }
       if (submitPayload.resetForm) {
         resetFormState({ resetForm, initialValues, values });

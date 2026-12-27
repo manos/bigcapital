@@ -27,7 +27,7 @@ import { AppToaster, Box } from '@/components';
 import { PageForm } from '@/components/PageForm';
 import { useCurrentOrganizationBaseCurrency } from '@/hooks/query';
 import {
-  getReturnPath,
+  navigateAfterSave,
   safeSumBy,
   transactionNumber,
   type ReturnToLocationState,
@@ -119,7 +119,7 @@ function VendorCreditNoteFormInner({}: VendorCreditNoteFormInnerProps) {
       setSubmitting(false);
 
       if (submitPayload?.redirect) {
-        history.push(getReturnPath(location, '/vendor-credits'));
+        navigateAfterSave(history, location, '/vendor-credits');
       }
       if (submitPayload?.resetForm) {
         resetForm();

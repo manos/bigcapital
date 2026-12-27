@@ -37,7 +37,7 @@ import { PageForm } from '@/components/PageForm';
 import { withDialogActions } from '@/containers/Dialog/withDialogActions';
 import { useCurrentOrganizationBaseCurrency } from '@/hooks/query';
 import {
-  getReturnPath,
+  navigateAfterSave,
   orderingLinesIndexes,
   type ReturnToLocationState,
 } from '@/utils';
@@ -138,7 +138,7 @@ function PaymentMadeFormInner({ openDialog }: PaymentMadeFormRootProps) {
       setSubmitting(false);
 
       submitPayload.redirect &&
-        history.push(getReturnPath(location, '/payments-made'));
+        navigateAfterSave(history, location, '/payments-made');
       submitPayload.resetForm && resetForm();
     };
 

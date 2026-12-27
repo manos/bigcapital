@@ -5,6 +5,8 @@ import moment from 'moment';
 import React from 'react';
 import intl from 'react-intl-universal';
 import '@/style/pages/CashFlow/CashflowTransactionForm.scss';
+import { isSplitRowBlank } from '../SplitEntriesSection';
+import { showBankTransactionError } from '../transactionActions';
 import { useMoneyInDailogContext } from './MoneyInDialogProvider';
 import { CreateMoneyInFormSchema } from './MoneyInForm.schema';
 import { MoneyInFormContent } from './MoneyInFormContent';
@@ -55,11 +57,13 @@ const transformToRequestBody = (
   values: MoneyInFormValues,
 ): CreateSplitCashflowTransactionBody => {
   const entries = values.isSplit
-    ? (values.entries ?? []).map((entry) => ({
-        creditAccountId: toNumber(entry.creditAccountId) ?? 0,
-        amount: toNumber(entry.amount) ?? 0,
-        ...(entry.description ? { description: entry.description } : {}),
-      }))
+    ? (values.entries ?? [])
+        .filter((entry) => !isSplitRowBlank(entry))
+        .map((entry) => ({
+          creditAccountId: toNumber(entry.creditAccountId) ?? 0,
+          amount: toNumber(entry.amount) ?? 0,
+          ...(entry.description ? { description: entry.description } : {}),
+        }))
     : undefined;
 
   return {
@@ -136,6 +140,7 @@ function MoneyInFormInner({
           intent: Intent.SUCCESS,
         });
       })
+      .catch(showBankTransactionError)
       .finally(() => {
         setSubmitting(false);
       });

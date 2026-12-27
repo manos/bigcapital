@@ -36,7 +36,7 @@ import { withDashboardActions } from '@/containers/Dashboard/withDashboardAction
 import { isItemOrDescriptionEntry } from '@/containers/Entries/utils';
 import { useCurrentOrganizationBaseCurrency } from '@/hooks/query';
 import {
-  getReturnPath,
+  navigateAfterSave,
   orderingLinesIndexes,
   safeSumBy,
   transactionNumber,
@@ -145,7 +145,7 @@ function InvoiceFormRoot({}: InvoiceFormRootProps) {
       setSubmitting(false);
 
       if (submitPayload?.redirect) {
-        history.push(getReturnPath(location, '/invoices'));
+        navigateAfterSave(history, location, '/invoices');
       }
       if (submitPayload?.resetForm) {
         resetFormState({ resetForm, initialValues, values });

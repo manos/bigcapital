@@ -84,6 +84,7 @@ export function BankFeedTable<T extends BP_RowData>({
       onKeyDown: isInteractive
         ? (event) => {
             if (event.key === 'Enter' && onTransactionClick) {
+              if (event.target !== event.currentTarget) return;
               event.preventDefault();
               onTransactionClick(row.original);
             } else if (

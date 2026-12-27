@@ -24,7 +24,11 @@ import {
 import { AppToaster, Box } from '@/components';
 import { PageForm } from '@/components/PageForm';
 import { useCurrentOrganizationBaseCurrency } from '@/hooks/query';
-import { getReturnPath, safeSumBy, type ReturnToLocationState } from '@/utils';
+import {
+  navigateAfterSave,
+  safeSumBy,
+  type ReturnToLocationState,
+} from '@/utils';
 
 type BillSubmitError = {
   data?: { errors?: { type: string }[] };
@@ -89,7 +93,7 @@ function BillFormInner() {
       setSubmitting(false);
 
       if (submitPayload.redirect) {
-        history.push(getReturnPath(location, '/bills'));
+        navigateAfterSave(history, location, '/bills');
       }
       if (submitPayload.resetForm) {
         resetForm();

@@ -214,4 +214,40 @@ describe('BankTransactionGL', () => {
     expect(sumBy(entries, 'debit')).toBeCloseTo(225, 2);
     expect(sumBy(entries, 'credit')).toBeCloseTo(225, 2);
   });
+
+  it('absorbs multi-currency rounding drift on the final split line so debits equal credits exactly', () => {
+    const tx = buildBankTransaction({
+      transactionType: 'OtherIncome',
+      amount: 0.1,
+      exchangeRate: 1.01,
+      creditAccountId: 20,
+      entries: [
+        {
+          id: 1,
+          cashflowAccountId: 10,
+          creditAccountId: 20,
+          amount: 0.05,
+          description: 'Line 1',
+          index: 1,
+          creditAccount: { id: 20, accountNormal: AccountNormal.CREDIT },
+        },
+        {
+          id: 2,
+          cashflowAccountId: 10,
+          creditAccountId: 21,
+          amount: 0.05,
+          description: 'Line 2',
+          index: 2,
+          creditAccount: { id: 21, accountNormal: AccountNormal.CREDIT },
+        },
+      ],
+    });
+    const entries = new BankTransactionGL(tx).getCashflowLedger().getEntries();
+
+    expect(entries).toHaveLength(3);
+    expect(entries[0].debit).toBe(0.101);
+    expect(entries[1].credit).toBe(0.051);
+    expect(entries[2].credit).toBe(0.05);
+    expect(sumBy(entries, 'debit')).toBe(sumBy(entries, 'credit'));
+  });
 });

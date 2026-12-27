@@ -134,12 +134,15 @@ export class CreateBankTransactionService {
       .findById(newTransactionDTO.cashflowAccountId)
       .throwIfNotFound();
 
+    this.validator.validateCashflowAccountType(cashflowAccount);
+
     const isSplitProvided = newTransactionDTO.entries !== undefined;
 
     if (isSplitProvided) {
       this.validator.validateSplitEntries(
         newTransactionDTO.entries,
         newTransactionDTO.amount,
+        newTransactionDTO.cashflowAccountId,
       );
       const uniqueAccountIds = Array.from(
         new Set(

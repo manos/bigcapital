@@ -1,5 +1,8 @@
+import { plainToInstance } from 'class-transformer';
+import { validate } from 'class-validator';
 import { ACCOUNT_TYPE } from '@/constants/accounts';
 import { ERRORS } from '../constants';
+import { CreateBankTransactionEntryDto } from '../dtos/CreateBankTransaction.dto';
 import { CommandBankTransactionValidator } from './CommandCasflowValidator.service';
 import { CreateBankTransactionService } from './CreateBankTransaction.service';
 
@@ -215,5 +218,117 @@ describe('CreateBankTransactionService (split transactions)', () => {
     ).rejects.toMatchObject({
       errorType: ERRORS.CREDIT_ACCOUNTS_HAS_INVALID_TYPE,
     });
+  });
+
+  it('rejects split entries with more than 2 decimal places on header or line amount', async () => {
+    const { service, upsertGraph } = buildService(accounts);
+
+    await expect(
+      service.newCashflowTransaction({
+        date: new Date('2026-01-20') as any,
+        transactionType: 'OtherIncome',
+        description: '3-decimal line',
+        amount: 100,
+        exchangeRate: 1,
+        currencyCode: 'USD',
+        cashflowAccountId: 1,
+        creditAccountId: 10,
+        publish: true,
+        entries: [
+          { creditAccountId: 10, amount: 50.125 },
+          { creditAccountId: 11, amount: 49.875 },
+        ],
+      }),
+    ).rejects.toMatchObject({ errorType: ERRORS.SPLIT_ENTRY_AMOUNT_INVALID });
+
+    await expect(
+      service.newCashflowTransaction({
+        date: new Date('2026-01-20') as any,
+        transactionType: 'OtherIncome',
+        description: '3-decimal header',
+        amount: 100.125,
+        exchangeRate: 1,
+        currencyCode: 'USD',
+        cashflowAccountId: 1,
+        creditAccountId: 10,
+        publish: true,
+        entries: [
+          { creditAccountId: 10, amount: 50.12 },
+          { creditAccountId: 11, amount: 50.0 },
+        ],
+      }),
+    ).rejects.toMatchObject({ errorType: ERRORS.SPLIT_ENTRY_AMOUNT_INVALID });
+
+    expect(upsertGraph).not.toHaveBeenCalled();
+  });
+
+  it('rejects split entry whose creditAccountId equals cashflowAccountId', async () => {
+    const { service, upsertGraph } = buildService(accounts);
+
+    await expect(
+      service.newCashflowTransaction({
+        date: new Date('2026-01-20') as any,
+        transactionType: 'TransferFromAccount',
+        description: 'Self transfer',
+        amount: 100,
+        exchangeRate: 1,
+        currencyCode: 'USD',
+        cashflowAccountId: 1,
+        creditAccountId: 1,
+        publish: true,
+        entries: [
+          { creditAccountId: 1, amount: 50 },
+          {
+            creditAccountId: 2,
+            amount: 50,
+          },
+        ],
+      }),
+    ).rejects.toMatchObject({
+      errorType: ERRORS.SPLIT_ENTRY_SAME_AS_CASHFLOW_ACCOUNT,
+    });
+
+    expect(upsertGraph).not.toHaveBeenCalled();
+  });
+
+  it('rejects non-bank/cash/credit-card accounts as cashflowAccountId', async () => {
+    const { service, upsertGraph } = buildService(accounts);
+
+    await expect(
+      service.newCashflowTransaction({
+        date: new Date('2026-01-20') as any,
+        transactionType: 'OtherExpense',
+        description: 'Non-cashflow source account',
+        amount: 100,
+        exchangeRate: 1,
+        currencyCode: 'USD',
+        cashflowAccountId: 20, // EXPENSE account
+        creditAccountId: 21,
+        publish: true,
+      }),
+    ).rejects.toMatchObject({
+      errorType: ERRORS.CASHFLOW_ACCOUNTS_HAS_INVALID_TYPE,
+    });
+
+    expect(upsertGraph).not.toHaveBeenCalled();
+  });
+
+  it('validates DTO constraints on split entry amounts', async () => {
+    const threeDecimals = plainToInstance(CreateBankTransactionEntryDto, {
+      creditAccountId: 10,
+      amount: 12.345,
+    });
+    const nonPositive = plainToInstance(CreateBankTransactionEntryDto, {
+      creditAccountId: 10,
+      amount: 0,
+    });
+    const valid = plainToInstance(CreateBankTransactionEntryDto, {
+      creditAccountId: 10,
+      amount: 12.34,
+    });
+
+    expect(await validate(threeDecimals)).not.toHaveLength(0);
+    expect(await validate(nonPositive)).not.toHaveLength(0);
+    expect(await validate(valid)).toHaveLength(0);
   });
 });

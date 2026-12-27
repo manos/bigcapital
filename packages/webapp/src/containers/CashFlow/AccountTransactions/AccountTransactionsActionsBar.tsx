@@ -39,6 +39,7 @@ import {
 } from '@/components';
 import { useAppShellContext } from '@/components/AppShell/AppContentShell/AppContentShellProvider';
 import { AbilitySubject, CashflowAction } from '@/constants/abilityOption';
+import { ACCOUNT_TYPE } from '@/constants/accountTypes';
 import {
   getAddMoneyOutOptions,
   getAddMoneyInOptions,
@@ -49,6 +50,12 @@ import { withDialogActions } from '@/containers/Dialog/withDialogActions';
 import { useRefreshCashflowTransactions, useSaveSettings } from '@/hooks/query';
 import { useUpdateBankAccount } from '@/hooks/query/banking';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
+
+const CASHFLOW_ACCOUNT_TYPES: string[] = [
+  ACCOUNT_TYPE.BANK,
+  ACCOUNT_TYPE.CASH,
+  ACCOUNT_TYPE.CREDIT_CARD,
+];
 
 interface AccountTransactionsActionsBarInnerProps
   extends Pick<WithDialogActionsProps, 'openDialog'>,
@@ -91,6 +98,10 @@ function AccountTransactionsActionsBarInner({
   const isFeedsActive = !!currentAccount?.isFeedsActive;
   const isFeedsPaused = !!currentAccount?.isFeedsPaused;
   const isSyncingOwner = !!currentAccount?.isSyncingOwner;
+  const isCashflowAccount = Boolean(
+    currentAccount?.accountType &&
+      CASHFLOW_ACCOUNT_TYPES.includes(currentAccount.accountType),
+  );
 
   // Handle table row size change.
   const handleTableRowSizeChange = (size: unknown) => {
@@ -195,23 +206,25 @@ function AccountTransactionsActionsBarInner({
   return (
     <DashboardActionsBar>
       <NavbarGroup>
-        <CashFlowMenuItems
-          items={addMoneyInOptions}
-          onItemSelect={handleMoneyInFormTransaction}
-          text={<T id={'banking.label.add_money_in'} />}
-          buttonProps={{
-            icon: <Icon icon={'arrow-downward'} iconSize={20} />,
-          }}
-        />
-        <CashFlowMenuItems
-          items={addMoneyOutOptions}
-          onItemSelect={handlMoneyOutFormTransaction}
-          text={<T id={'banking.label.add_money_out'} />}
-          buttonProps={{
-            icon: <Icon icon={'arrow-upward'} iconSize={20} />,
-          }}
-        />
-        <NavbarDivider />
+        <If condition={isCashflowAccount}>
+          <CashFlowMenuItems
+            items={addMoneyInOptions}
+            onItemSelect={handleMoneyInFormTransaction}
+            text={<T id={'banking.label.add_money_in'} />}
+            buttonProps={{
+              icon: <Icon icon={'arrow-downward'} iconSize={20} />,
+            }}
+          />
+          <CashFlowMenuItems
+            items={addMoneyOutOptions}
+            onItemSelect={handlMoneyOutFormTransaction}
+            text={<T id={'banking.label.add_money_out'} />}
+            buttonProps={{
+              icon: <Icon icon={'arrow-upward'} iconSize={20} />,
+            }}
+          />
+          <NavbarDivider />
+        </If>
 
         <If condition={!shrinkActions}>
           <Button
@@ -224,12 +237,14 @@ function AccountTransactionsActionsBarInner({
             icon={<Icon icon="file-export-16" iconSize={16} />}
             text={<T id={'export'} />}
           />
-          <Button
-            className={Classes.MINIMAL}
-            icon={<Icon icon="file-import-16" iconSize={16} />}
-            text={<T id={'import'} />}
-            onClick={handleImportBtnClick}
-          />
+          <If condition={isCashflowAccount}>
+            <Button
+              className={Classes.MINIMAL}
+              icon={<Icon icon="file-import-16" iconSize={16} />}
+              text={<T id={'import'} />}
+              onClick={handleImportBtnClick}
+            />
+          </If>
           <NavbarDivider />
         </If>
 
@@ -284,11 +299,13 @@ function AccountTransactionsActionsBarInner({
                   icon={<Icon icon="file-export-16" iconSize={16} />}
                   text={<T id={'export'} />}
                 />
-                <MenuItem
-                  icon={<Icon icon="file-import-16" iconSize={16} />}
-                  text={<T id={'import'} />}
-                  onClick={handleImportBtnClick}
-                />
+                <If condition={isCashflowAccount}>
+                  <MenuItem
+                    icon={<Icon icon="file-import-16" iconSize={16} />}
+                    text={<T id={'import'} />}
+                    onClick={handleImportBtnClick}
+                  />
+                </If>
               </Menu>
             }
           >
@@ -303,7 +320,7 @@ function AccountTransactionsActionsBarInner({
       </NavbarGroup>
 
       <NavbarGroup align={Alignment.RIGHT}>
-        {openMatchingTransactionAside && (
+        {isCashflowAccount && openMatchingTransactionAside && (
           <Tooltip
             content={
               'Enables to categorize or matching multiple bank transactions into one transaction.'
@@ -369,12 +386,16 @@ function AccountTransactionsActionsBarInner({
                   />
                 </Can>
               )}
-              <MenuItem
-                icon={<Icon icon="flow-branch" iconSize={16} />}
-                onClick={handleBankRulesClick}
-                text={'Bank rules'}
-              />
-              <MenuDivider />
+              {isCashflowAccount && (
+                <>
+                  <MenuItem
+                    icon={<Icon icon="flow-branch" iconSize={16} />}
+                    onClick={handleBankRulesClick}
+                    text={'Bank rules'}
+                  />
+                  <MenuDivider />
+                </>
+              )}
               <If condition={isSyncingOwner && isFeedsActive}>
                 <MenuItem
                   icon={<Icon icon="unlink" iconSize={16} />}

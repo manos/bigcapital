@@ -22,7 +22,11 @@ import {
   DrawerActionsBar,
 } from '@/components';
 import { CLASSES } from '@/constants';
-import { AccountAction, AbilitySubject } from '@/constants/abilityOption';
+import {
+  AccountAction,
+  AbilitySubject,
+  CashflowAction,
+} from '@/constants/abilityOption';
 import { DialogsName } from '@/constants/dialogs';
 import {
   withAlertActions,
@@ -66,7 +70,7 @@ function AccountDrawerActionBarInner({
   }
 
   const registerTarget = {
-    pathname: `/cashflow-accounts/${account.id}/transactions`,
+    pathname: `/bank-accounts/${account.id}/transactions`,
     state: { focusAccountName: true },
   };
   const registerHref = history.createHref(registerTarget);
@@ -117,14 +121,16 @@ function AccountDrawerActionBarInner({
   return (
     <DrawerActionsBar>
       <NavbarGroup>
-        <AnchorButton
-          className={Classes.MINIMAL}
-          icon={<Icon icon="reader-18" />}
-          text={<T id={'accounts.view_register'} />}
-          href={registerHref}
-          onClick={handleViewRegisterClick}
-        />
-        <NavbarDivider />
+        <Can I={CashflowAction.View} a={AbilitySubject.Cashflow}>
+          <AnchorButton
+            className={Classes.MINIMAL}
+            icon={<Icon icon="reader-18" />}
+            text={<T id={'accounts.view_register'} />}
+            href={registerHref}
+            onClick={handleViewRegisterClick}
+          />
+          <NavbarDivider />
+        </Can>
         <Can I={AccountAction.Edit} a={AbilitySubject.Account}>
           <Button
             className={Classes.MINIMAL}

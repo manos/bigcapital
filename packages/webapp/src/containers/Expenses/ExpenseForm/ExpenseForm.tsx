@@ -28,7 +28,7 @@ import { AppToaster, Box } from '@/components';
 import { PageForm } from '@/components/PageForm';
 import { withDashboardActions } from '@/containers/Dashboard/withDashboardActions';
 import { useCurrentOrganizationBaseCurrency } from '@/hooks/query';
-import { getReturnPath, type ReturnToLocationState } from '@/utils';
+import { navigateAfterSave, type ReturnToLocationState } from '@/utils';
 
 /**
  * Expense form.
@@ -105,7 +105,7 @@ function ExpenseFormInner() {
       setSubmitting(false);
 
       if (currentSubmitPayload.redirect) {
-        history.push(getReturnPath(location, '/expenses'));
+        navigateAfterSave(history, location, '/expenses');
       }
       if (currentSubmitPayload.resetForm) {
         resetForm();

@@ -1,5 +1,5 @@
 import { useFormikContext } from 'formik';
-import { useMemo } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 import { MoneyOutFieldsProvider } from './MoneyOutFieldsProvider';
 import { OtherExpnseFormFields } from './OtherExpense/OtherExpnseFormFields';
 import { OwnerDrawingsFormFields } from './OwnerDrawings/OwnerDrawingsFormFields';
@@ -11,7 +11,17 @@ import type { MoneyOutFormValues } from './types';
  * Switches between form fields based on the given transaction type.
  */
 export function MoneyOutContentFields() {
-  const { values } = useFormikContext<MoneyOutFormValues>();
+  const { values, setFieldValue } = useFormikContext<MoneyOutFormValues>();
+  const prevTransactionTypeRef = useRef(values.transactionType);
+
+  useEffect(() => {
+    if (prevTransactionTypeRef.current !== values.transactionType) {
+      prevTransactionTypeRef.current = values.transactionType;
+      setFieldValue('creditAccountId', '');
+      setFieldValue('isSplit', false);
+      setFieldValue('entries', []);
+    }
+  }, [values.transactionType, setFieldValue]);
 
   const transactionType = useMemo(() => {
     switch (values.transactionType) {

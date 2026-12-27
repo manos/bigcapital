@@ -91,7 +91,10 @@ export class GetBankAccountTransactions extends FinancialSheet {
   ): ICashflowAccountTransaction => {
     const runningBalance = this.runningBalance.amount();
 
-    const amount = transaction.deposit - transaction.withdrawal;
+    const amount =
+      this.repo.accountNormal === 'credit'
+        ? transaction.withdrawal - transaction.deposit
+        : transaction.deposit - transaction.withdrawal;
 
     const biggerThanZero = R.lt(0, amount);
     const lowerThanZero = R.gt(0, amount);
