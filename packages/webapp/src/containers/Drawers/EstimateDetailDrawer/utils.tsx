@@ -53,6 +53,20 @@ export const useEstimateReadonlyEntriesColumns = () => {
         textOverview: true,
       },
       {
+        id: 'taxRate',
+        Header: 'Tax rate',
+        accessor: (entry: any) =>
+          entry.tax?.name
+            ? `${entry.tax.name} (${entry.taxRate}%)`
+            : entry.taxRate
+              ? `${entry.taxRate}%`
+              : '',
+        align: 'right',
+        disableSortBy: true,
+        textOverview: true,
+        width: 110,
+      },
+      {
         id: 'discount',
         Header: 'Discount',
         accessor: 'discountFormatted',

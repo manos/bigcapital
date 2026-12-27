@@ -74,8 +74,9 @@ export class CreateSaleInvoice {
       .throwIfNotFound();
 
     // Validate the from estimate id exists on the storage.
+    let fromEstimate: SaleEstimate | undefined;
     if (saleInvoiceDTO.fromEstimateId) {
-      const fromEstimate = await this.saleEstimateModel()
+      fromEstimate = await this.saleEstimateModel()
         .query()
         .findById(saleInvoiceDTO.fromEstimateId)
         .throwIfNotFound();
@@ -83,23 +84,30 @@ export class CreateSaleInvoice {
       // Validate the sale estimate is not already converted to invoice.
       this.commandEstimateValidators.validateEstimateNotConverted(fromEstimate);
     }
+    const effectiveSaleInvoiceDTO = fromEstimate
+      ? {
+          ...saleInvoiceDTO,
+          isInclusiveTax:
+            saleInvoiceDTO.isInclusiveTax ?? fromEstimate.isInclusiveTax,
+        }
+      : saleInvoiceDTO;
     // Validate items ids existance.
     await this.itemsEntriesService.validateItemsIdsExistance(
-      saleInvoiceDTO.entries,
+      effectiveSaleInvoiceDTO.entries,
     );
     // Validate items should be sellable items.
     await this.itemsEntriesService.validateNonSellableEntriesItems(
-      saleInvoiceDTO.entries,
+      effectiveSaleInvoiceDTO.entries,
     );
     // Validate entries have an item or a description with a sell account.
     await this.itemsEntriesService.validateEntriesItemOrAccount(
-      saleInvoiceDTO.entries,
+      effectiveSaleInvoiceDTO.entries,
       'sellAccountId',
     );
     // Transform DTO object to model object.
     const saleInvoiceObj = await this.transformCreateDTOToModel(
       customer,
-      saleInvoiceDTO,
+      effectiveSaleInvoiceDTO,
       trx,
     );
     // Validate sale invoice number uniquiness.
@@ -114,7 +122,7 @@ export class CreateSaleInvoice {
     return this.uow.withTransaction(async (trx: Knex.Transaction) => {
       // Triggers `onSaleInvoiceCreating` event.
       await this.eventPublisher.emitAsync(events.saleInvoice.onCreating, {
-        saleInvoiceDTO,
+        saleInvoiceDTO: effectiveSaleInvoiceDTO,
         trx,
       } as ISaleInvoiceCreatingPaylaod);
 
@@ -127,13 +135,13 @@ export class CreateSaleInvoice {
       await this.batchAllocationsBridge.syncEntriesAllocations(
         'SaleInvoice',
         saleInvoice.id,
-        saleInvoiceDTO.entries,
+        effectiveSaleInvoiceDTO.entries,
         trx,
       );
 
       const eventPayload: ISaleInvoiceCreatedPayload = {
         saleInvoice,
-        saleInvoiceDTO,
+        saleInvoiceDTO: effectiveSaleInvoiceDTO,
         saleInvoiceId: saleInvoice.id,
         trx,
       };

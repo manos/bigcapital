@@ -85,6 +85,15 @@ export class CommandSaleEstimateDto {
   @ApiProperty({ description: 'The id of the branch', example: 1 })
   branchId?: number;
 
+  @IsOptional()
+  @IsBoolean()
+  @ApiProperty({
+    description: 'Whether tax is inclusive',
+    required: false,
+    example: false,
+  })
+  isInclusiveTax?: boolean;
+
   @IsArray()
   @ArrayMinSize(1)
   @ValidateNested({ each: true })

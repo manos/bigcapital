@@ -13,8 +13,10 @@ import { ItemEntriesTaxTransactions } from './ItemEntriesTaxTransactions.service
 import { GetTaxRatesService } from './queries/GetTaxRates.service';
 import { WriteBillTaxTransactionsSubscriber } from './subscribers/WriteBillTaxTransactionsSubscriber';
 import { WriteInvoiceTaxTransactionsSubscriber } from './subscribers/WriteInvoiceTaxTransactionsSubscriber';
+import { WriteEstimateTaxTransactionsSubscriber } from './subscribers/WriteEstimateTaxTransactionsSubscriber';
 import { BillTaxRateValidateSubscriber } from './subscribers/BillTaxRateValidateSubscriber';
 import { SaleInvoiceTaxRateValidateSubscriber } from './subscribers/SaleInvoiceTaxRateValidateSubscriber';
+import { SaleEstimateTaxRateValidateSubscriber } from './subscribers/SaleEstimateTaxRateValidateSubscriber';
 import { SyncItemTaxRateOnEditTaxSubscriber } from './subscribers/SyncItemTaxRateOnEditTaxSubscriber';
 import { WriteTaxTransactionsItemEntries } from './WriteTaxTransactionsItemEntries';
 import { SyncItemTaxRateOnEditTaxRate } from './SyncItemTaxRateOnEditTaxRate';
@@ -43,8 +45,10 @@ const models = [RegisterTenancyModel(TaxRateTransaction)];
     ItemEntriesTaxTransactions,
     WriteBillTaxTransactionsSubscriber,
     WriteInvoiceTaxTransactionsSubscriber,
+    WriteEstimateTaxTransactionsSubscriber,
     BillTaxRateValidateSubscriber,
     SaleInvoiceTaxRateValidateSubscriber,
+    SaleEstimateTaxRateValidateSubscriber,
     SyncItemTaxRateOnEditTaxSubscriber,
     WriteTaxTransactionsItemEntries,
     SyncItemTaxRateOnEditTaxRate,

@@ -46,9 +46,11 @@ import { GetSaleEstimateMailStateService } from './queries/GetSaleEstimateMailSt
 import { GetSaleEstimateMailTemplateService } from './queries/GetSaleEstimateMailTemplate.service';
 import { SaleEstimateAutoIncrementSubscriber } from './subscribers/SaleEstimateAutoIncrementSubscriber';
 import { SaleEstimateSmsNotificationSubscriber } from './subscribers/SaleEstimateSmsNotificationSubscriber';
+import { SaleEstimateConvertedSubscriber } from './subscribers/SaleEstimateConvertedSubscriber';
 import { BulkDeleteSaleEstimatesService } from './BulkDeleteSaleEstimates.service';
 import { ValidateBulkDeleteSaleEstimatesService } from './ValidateBulkDeleteSaleEstimates.service';
 import { SendSaleEstimateMailProcess } from './processes/SendSaleEstimateMail.process';
+import { TaxRatesModule } from '../TaxRates/TaxRate.module';
 
 @Module({
   imports: [
@@ -59,6 +61,7 @@ import { SendSaleEstimateMailProcess } from './processes/SendSaleEstimateMail.pr
     MailTenancyModule,
     SMSModule,
     FeaturesModule,
+    TaxRatesModule,
     ChromiumlyTenancyModule,
     TemplateInjectableModule,
     PdfTemplatesModule,
@@ -102,6 +105,7 @@ import { SendSaleEstimateMailProcess } from './processes/SendSaleEstimateMail.pr
     GetSaleEstimateMailTemplateService,
     SaleEstimateAutoIncrementSubscriber,
     SaleEstimateSmsNotificationSubscriber,
+    SaleEstimateConvertedSubscriber,
     BulkDeleteSaleEstimatesService,
     ValidateBulkDeleteSaleEstimatesService,
     SendSaleEstimateMailProcess,

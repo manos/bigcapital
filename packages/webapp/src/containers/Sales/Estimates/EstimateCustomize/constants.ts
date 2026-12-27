@@ -36,6 +36,8 @@ export const initialValues = {
   showSubtotal: true,
   subtotalLabel: 'Subtotal',
 
+  showTaxes: true,
+
   showTotal: true,
   totalLabel: 'Total',
 
@@ -86,6 +88,7 @@ export const fieldsGroups = [
         enableKey: 'showSubtotal',
         label: 'Subtotal',
       },
+      { enableKey: 'showTaxes', label: 'Taxes' },
       { labelKey: 'totalLabel', enableKey: 'showTotal', label: 'Total' },
     ],
   },

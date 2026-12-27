@@ -7,6 +7,7 @@ import { TransformerInjectable } from '@/modules/Transformer/TransformerInjectab
 import { IFilterMeta, IPaginationMeta } from '@/interfaces/Model';
 import { ISalesEstimatesFilter } from '../types/SaleEstimates.types';
 import { TenantModelProxy } from '@/modules/System/models/TenantBaseModel';
+import { MetableModel } from '@/modules/DynamicListing/types/DynamicList.types';
 
 @Injectable()
 export class GetSaleEstimatesService {
@@ -41,7 +42,7 @@ export class GetSaleEstimatesService {
 
     // Dynamic list service.
     const dynamicFilter = await this.dynamicListService.dynamicList(
-      SaleEstimate,
+      SaleEstimate as unknown as MetableModel,
       filter,
     );
     const { results, pagination } = await this.saleEstimateModel()
@@ -50,6 +51,8 @@ export class GetSaleEstimatesService {
         builder.withGraphFetched('customer');
         builder.withGraphFetched('entries');
         builder.withGraphFetched('entries.item');
+        builder.withGraphFetched('entries.tax');
+        builder.withGraphFetched('taxes.taxRate');
 
         dynamicFilter.buildQuery()(builder);
         if (_filterDto?.filterQuery) {

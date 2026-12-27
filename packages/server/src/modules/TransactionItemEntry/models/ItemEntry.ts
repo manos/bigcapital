@@ -138,9 +138,12 @@ export class ItemEntry extends BaseModel {
    * @returns {number}
    */
   get discountAmount() {
-    return this.discountType === DiscountType.Percentage
-      ? this.amount * (this.discount / 100)
-      : this.discount;
+    if (!this.discount) {
+      return 0;
+    }
+    return this.discountType === DiscountType.Amount
+      ? this.discount
+      : this.amount * (this.discount / 100);
   }
 
   /**
@@ -156,9 +159,15 @@ export class ItemEntry extends BaseModel {
    * @returns {number}
    */
   get taxAmount() {
+    const taxRate = Number(this.taxRate) || 0;
+    if (!taxRate) {
+      return 0;
+    }
+    const taxableAmount = ItemEntry.calcAmount(this);
+
     return this.isInclusiveTax
-      ? getInclusiveTaxAmount(this.amount, this.taxRate)
-      : getExlusiveTaxAmount(this.amount, this.taxRate);
+      ? getInclusiveTaxAmount(taxableAmount, taxRate)
+      : getExlusiveTaxAmount(taxableAmount, taxRate);
   }
 
   /**

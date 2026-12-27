@@ -8,6 +8,7 @@ import { InjectModelMeta } from '@/modules/Tenancy/TenancyModels/decorators/Inje
 import { SaleEstimateMeta } from './SaleEstimate.meta';
 import { sanitizeSortDirection } from '@/modules/DynamicListing/DynamicFilter/sanitizeSortDirection';
 import { ItemEntry } from '@/modules/TransactionItemEntry/models/ItemEntry';
+import type { TaxRateTransaction } from '@/modules/TaxRates/models/TaxRateTransaction.model';
 import { Document } from '@/modules/ChromiumlyTenancy/models/Document';
 import { Customer } from '@/modules/Customers/models/Customer';
 import { DiscountType } from '@/common/types/Discount';
@@ -55,7 +56,11 @@ export class SaleEstimate extends TenantBaseModel {
 
   adjustment: number;
 
+  isInclusiveTax!: boolean;
+  taxAmountWithheld!: number;
+
   public entries!: ItemEntry[];
+  public taxes!: TaxRateTransaction[];
   public attachments!: Document[];
   public customer!: Customer;
 
@@ -85,11 +90,15 @@ export class SaleEstimate extends TenantBaseModel {
       'isApproved',
       'isRejected',
       'discountAmount',
+      'discountAmountLocal',
       'discountPercentage',
+      'adjustmentLocal',
       'total',
       'totalLocal',
       'subtotal',
       'subtotalLocal',
+      'subtotalExludingTax',
+      'taxAmountWithheldLocal',
     ];
   }
 
@@ -110,13 +119,45 @@ export class SaleEstimate extends TenantBaseModel {
   }
 
   /**
+   * Sale estimate amount excluding tax.
+   * @returns {number}
+   */
+  get subtotalExludingTax() {
+    return this.isInclusiveTax
+      ? this.subtotal - defaultTo(this.taxAmountWithheld, 0)
+      : this.subtotal;
+  }
+
+  /**
+   * Tax amount withheld in base currency.
+   * @returns {number}
+   */
+  get taxAmountWithheldLocal() {
+    return (
+      defaultTo(this.taxAmountWithheld, 0) * defaultTo(this.exchangeRate, 1)
+    );
+  }
+
+  /**
    * Discount amount.
    * @returns {number}
    */
   get discountAmount() {
+    const discount = defaultTo(this.discount, 0);
+
     return this.discountType === DiscountType.Amount
-      ? this.discount
-      : this.subtotal * (this.discount / 100);
+      ? discount
+      : this.subtotal * (discount / 100);
+  }
+
+  /**
+   * Local discount amount.
+   * @returns {number | null}
+   */
+  get discountAmountLocal(): number | null {
+    return this.discountAmount
+      ? this.discountAmount * defaultTo(this.exchangeRate, 1)
+      : null;
   }
 
   /**
@@ -128,13 +169,26 @@ export class SaleEstimate extends TenantBaseModel {
   }
 
   /**
-   * Estimate total.
+   * Adjustment amount in local currency.
+   * @returns {number | null}
+   */
+  get adjustmentLocal(): number | null {
+    return this.adjustment
+      ? this.adjustment * defaultTo(this.exchangeRate, 1)
+      : null;
+  }
+
+  /**
+   * Estimate total. (Tax included)
    * @returns {number}
    */
   get total() {
     const adjustmentAmount = defaultTo(this.adjustment, 0);
+    const totalTax = this.isInclusiveTax
+      ? 0
+      : defaultTo(this.taxAmountWithheld, 0);
 
-    return this.subtotal - this.discountAmount - adjustmentAmount;
+    return this.subtotal - this.discountAmount + adjustmentAmount + totalTax;
   }
 
   /**
@@ -142,7 +196,7 @@ export class SaleEstimate extends TenantBaseModel {
    * @returns {number}
    */
   get totalLocal() {
-    return this.total * this.exchangeRate;
+    return this.total * defaultTo(this.exchangeRate, 1);
   }
 
   /**
@@ -150,7 +204,7 @@ export class SaleEstimate extends TenantBaseModel {
    * @returns {number}
    */
   get localAmount() {
-    return this.amount * this.exchangeRate;
+    return this.amount * defaultTo(this.exchangeRate, 1);
   }
 
   /**
@@ -296,6 +350,9 @@ export class SaleEstimate extends TenantBaseModel {
     const {
       PdfTemplateModel,
     } = require('../../PdfTemplate/models/PdfTemplate');
+    const {
+      TaxRateTransaction,
+    } = require('../../TaxRates/models/TaxRateTransaction.model');
 
     return {
       customer: {
@@ -374,6 +431,21 @@ export class SaleEstimate extends TenantBaseModel {
         join: {
           from: 'sales_estimates.pdfTemplateId',
           to: 'pdf_templates.id',
+        },
+      },
+
+      /**
+       * Sale estimate may have associated tax rate transactions.
+       */
+      taxes: {
+        relation: Model.HasManyRelation,
+        modelClass: TaxRateTransaction,
+        join: {
+          from: 'sales_estimates.id',
+          to: 'tax_rate_transactions.referenceId',
+        },
+        filter(builder) {
+          builder.where('reference_type', 'SaleEstimate');
         },
       },
     };

@@ -1,5 +1,6 @@
 export type IItemEntryTransactionType =
   | 'SaleInvoice'
+  | 'SaleEstimate'
   | 'Bill'
   | 'SaleReceipt'
   | 'CreditNote'

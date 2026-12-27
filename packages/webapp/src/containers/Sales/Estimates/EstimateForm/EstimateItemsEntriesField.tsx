@@ -1,4 +1,3 @@
-import { x } from '@xstyled/emotion';
 import { FastField } from 'formik';
 import React from 'react';
 import { useEstimateFormContext } from './EstimateFormProvider';
@@ -6,39 +5,42 @@ import { entriesFieldShouldUpdate } from './utils';
 import type { EstimateFormValues } from './utils';
 import type { FieldProps } from 'formik';
 import { ItemsEntriesTable } from '@/containers/Entries/ItemsEntriesTable';
+import { ITEM_TYPE } from '@/containers/Entries/utils';
+import { TaxType } from '@/interfaces/TaxRates';
 
 /**
  * Estimate form items entries editor.
  */
 export function EstimateFormItemsEntriesField() {
-  const { items } = useEstimateFormContext();
+  const { items, taxRates } = useEstimateFormContext();
 
   return (
-    <x.div p="18px 32px 0">
-      <FastField
-        name={'entries'}
-        items={items}
-        shouldUpdate={entriesFieldShouldUpdate}
-      >
-        {({
-          form: { values, setFieldValue },
-          field: { value },
-          meta: { error },
-        }: FieldProps<any[], EstimateFormValues>) => (
-          <ItemsEntriesTable
-            value={value}
-            onChange={(entries) => {
-              setFieldValue('entries', entries);
-            }}
-            items={items}
-            errors={error}
-            linesNumber={4}
-            currencyCode={values.currencyCode}
-            enableTaxRates={false}
-            accountField={'sellAccountId'}
-          />
-        )}
-      </FastField>
-    </x.div>
+    <FastField
+      name={'entries'}
+      items={items}
+      taxRates={taxRates}
+      shouldUpdate={entriesFieldShouldUpdate}
+    >
+      {({
+        form: { values, setFieldValue },
+        field: { value },
+        meta: { error },
+      }: FieldProps<any[], EstimateFormValues>) => (
+        <ItemsEntriesTable
+          value={value}
+          onChange={(entries) => {
+            setFieldValue('entries', entries);
+          }}
+          items={items}
+          taxRates={taxRates}
+          itemType={ITEM_TYPE.SELLABLE}
+          errors={error}
+          linesNumber={4}
+          currencyCode={values.currencyCode}
+          isInclusiveTax={values.inclusiveExclusiveTax === TaxType.Inclusive}
+          accountField={'sellAccountId'}
+        />
+      )}
+    </FastField>
   );
 }

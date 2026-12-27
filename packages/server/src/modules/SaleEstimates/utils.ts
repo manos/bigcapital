@@ -4,16 +4,41 @@ import { EstimatePdfBrandingAttributes } from './constants';
 export const transformEstimateToPdfTemplate = (
   estimate,
 ): Partial<EstimatePdfBrandingAttributes> => {
+  const entries = estimate.entries ?? [];
+  const hasLineTax = entries.some(
+    (entry) => entry.taxRate != null && Number(entry.taxRate) > 0,
+  );
+
   return {
     expirationDate: estimate.formattedExpirationDate,
     estimateNumebr: estimate.estimateNumber,
     estimateDate: estimate.formattedEstimateDate,
-    lines: estimate.entries.map((entry) => ({
+    showLineTax: hasLineTax,
+    lines: entries.map((entry) => ({
       item: entry.item?.name ?? '',
       description: entry.description,
       rate: entry.rateFormatted,
       quantity: entry.quantityFormatted,
+      ...(hasLineTax
+        ? {
+            taxRate:
+              entry.taxRate != null && Number(entry.taxRate) > 0
+                ? entry.tax?.name
+                  ? `${entry.tax.name} (${entry.taxRate}%)`
+                  : `${entry.taxRate}%`
+                : '-',
+          }
+        : {}),
       total: entry.totalFormatted,
+    })),
+    taxes: (estimate.taxes ?? []).map((tax) => ({
+      label:
+        tax.taxRate != null
+          ? tax.name
+            ? `${tax.name} (${tax.taxRate}%)`
+            : `${tax.taxRate}%`
+          : tax.name,
+      amount: tax.taxRateAmountFormatted,
     })),
     total: estimate.totalFormatted,
     subtotal: estimate.formattedSubtotal,
@@ -33,7 +58,7 @@ export const transformEstimateToMailDataArgs = (estimate: any) => {
     'Customer Name': estimate.customer.displayName,
     'Estimate Number': estimate.estimateNumber,
     'Estimate Date': estimate.formattedEstimateDate,
-    'Estimate Amount': estimate.formattedAmount,
+    'Estimate Amount': estimate.totalFormatted ?? estimate.formattedAmount,
     'Estimate Expiration Date': estimate.formattedExpirationDate,
   };
 };

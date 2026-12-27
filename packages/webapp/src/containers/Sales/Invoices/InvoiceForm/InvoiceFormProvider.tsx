@@ -98,8 +98,11 @@ function InvoiceFormProvider({
   baseCurrency,
   ...props
 }: InvoiceFormProviderProps) {
-  const { state } = useLocation();
-  const estimateId = (state as { action?: string })?.action;
+  const { state, search } = useLocation();
+  const estimateId =
+    (state as { action?: string })?.action ??
+    new URLSearchParams(search).get('from_estimate_id') ??
+    undefined;
   const estimateIdNum = estimateId ? Number(estimateId) : undefined;
 
   // Features guard.
@@ -132,7 +135,18 @@ function InvoiceFormProvider({
 
   const newInvoice = !isEmpty(estimate)
     ? transformToEditForm({
-        ...pick(estimate, ['customerId', 'currencyCode', 'entries']),
+        ...pick(estimate, [
+          'customerId',
+          'currencyCode',
+          'discount',
+          'adjustment',
+          'entries',
+        ]),
+        isInclusiveTax: (
+          estimate as typeof estimate & { isInclusiveTax?: boolean }
+        ).isInclusiveTax,
+        discountType:
+          estimate.discountType === 'percentage' ? 'percentage' : 'amount',
       })
     : ([] as []);
 

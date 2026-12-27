@@ -31,6 +31,7 @@ export class GetSaleEstimateMailStateTransformer extends SaleEstimateTransfromer
       'adjustmentLabel',
 
       'estimateNumber',
+      'taxes',
       'entries',
 
       'companyName',
@@ -95,7 +96,7 @@ export class GetSaleEstimateMailStateTransformer extends SaleEstimateTransfromer
    * @returns
    */
   protected total(estimate) {
-    return estimate.amount;
+    return estimate.total;
   }
 
   /**

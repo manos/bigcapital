@@ -4,18 +4,32 @@ import { AdjustmentTotalLine } from '../../Invoices/InvoiceForm/AdjustmentTotalL
 import { DiscountTotalLine } from '../../Invoices/InvoiceForm/DiscountTotalLine';
 import {
   useEstimateAdjustmentFormatted,
+  useEstimateAggregatedTaxRates,
   useEstimateDiscountFormatted,
   useEstimateSubtotalFormatted,
   useEstimateTotalFormatted,
 } from './utils';
 import type { EstimateFormValues } from './utils';
-import { T, TotalLines, TotalLine, TotalLineTextStyle } from '@/components';
+import {
+  TotalLines,
+  TotalLine,
+  TotalLineBorderStyle,
+  TotalLineTextStyle,
+} from '@/components';
+import { Features } from '@/constants';
 import { NS } from '@/constants/classes';
+import { useFeatureCan } from '@/hooks/state';
+import { TaxType } from '@/interfaces/TaxRates';
 
 export function EstimateFormFooterRight() {
   const {
-    values: { currencyCode },
+    values: { inclusiveExclusiveTax, currencyCode },
   } = useFormikContext<EstimateFormValues>();
+
+  const { featureCan } = useFeatureCan();
+  const isSalesTaxFeatureCan = featureCan(Features.SalesTax);
+
+  const taxEntries = useEstimateAggregatedTaxRates();
   const subtotalFormatted = useEstimateSubtotalFormatted();
   const totalFormatted = useEstimateTotalFormatted();
   const discountAmountFormatted = useEstimateDiscountFormatted();
@@ -24,7 +38,13 @@ export function EstimateFormFooterRight() {
   return (
     <EstimateTotalLines labelColWidth={'180px'} amountColWidth={'180px'}>
       <TotalLine
-        title={<T id={'estimate_form.label.subtotal'} />}
+        title={
+          <>
+            {isSalesTaxFeatureCan && inclusiveExclusiveTax === TaxType.Inclusive
+              ? 'Subtotal (Tax Inclusive)'
+              : 'Subtotal'}
+          </>
+        }
         value={subtotalFormatted}
       />
       <DiscountTotalLine
@@ -32,9 +52,20 @@ export function EstimateFormFooterRight() {
         discountAmount={discountAmountFormatted}
       />
       <AdjustmentTotalLine adjustmentAmount={adjustmentAmountFormatted} />
+
+      {isSalesTaxFeatureCan &&
+        taxEntries.map((tax, index) => (
+          <TotalLine
+            key={index}
+            title={tax.label}
+            value={tax.taxAmountFormatted}
+            borderStyle={TotalLineBorderStyle.None}
+          />
+        ))}
       <TotalLine
-        title={<T id={'estimate_form.label.total'} />}
+        title={currencyCode ? `Total (${currencyCode})` : 'Total'}
         value={totalFormatted}
+        borderStyle={TotalLineBorderStyle.SingleDark}
         textStyle={TotalLineTextStyle.Bold}
       />
     </EstimateTotalLines>

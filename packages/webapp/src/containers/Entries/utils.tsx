@@ -315,8 +315,8 @@ export function assignEntriesTaxAmount<T extends TaxableEntry>(
 ) {
   const assignToEntries = (list: T[]) =>
     list.map((entry) => {
-      const amount = entry.amount as number;
-      const taxRate = entry.taxRate as number;
+      const amount = toSafeNumber(entry.amount);
+      const taxRate = toSafeNumber(entry.taxRate);
       const taxAmount = isInclusiveTax
         ? getInclusiveTaxAmount(amount, taxRate)
         : getExlusiveTaxAmount(amount, taxRate);
@@ -442,18 +442,23 @@ export const aggregateItemEntriesTaxRates =
     const filteredEntries = entries.filter((e) => e.taxRateId);
     const groupedTaxRates = groupBy(filteredEntries, 'taxRateId');
 
-    return Object.keys(groupedTaxRates).map((taxRateId) => {
-      const taxRate = taxRatesById[taxRateId];
-      const groupedEntries = groupedTaxRates[taxRateId];
-      const totalTaxAmount = sumBy(groupedEntries, 'taxAmount');
-      const taxAmountFormatted = formattedAmount(totalTaxAmount, currencyCode);
+    return Object.keys(groupedTaxRates)
+      .filter((taxRateId) => Boolean(taxRatesById[taxRateId]))
+      .map((taxRateId) => {
+        const taxRate = taxRatesById[taxRateId];
+        const groupedEntries = groupedTaxRates[taxRateId];
+        const totalTaxAmount = sumBy(groupedEntries, 'taxAmount');
+        const taxAmountFormatted = formattedAmount(
+          totalTaxAmount,
+          currencyCode,
+        );
 
-      return {
-        taxRateId,
-        taxRate: taxRate.rate,
-        label: `${taxRate.name} [${taxRate.rate}%]`,
-        taxAmount: totalTaxAmount,
-        taxAmountFormatted,
-      };
-    });
+        return {
+          taxRateId,
+          taxRate: taxRate.rate,
+          label: `${taxRate.name} [${taxRate.rate}%]`,
+          taxAmount: totalTaxAmount,
+          taxAmountFormatted,
+        };
+      });
   };

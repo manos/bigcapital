@@ -1,6 +1,6 @@
 import React, { createContext, useContext } from 'react';
 import { ITEMS_FILTER_ROLES } from './utils';
-import type { PdfTemplateResponse } from '@bigcapital/sdk-ts';
+import type { PdfTemplateResponse, TaxRate } from '@bigcapital/sdk-ts';
 import type { Item, Customer } from '@bigcapital/sdk-ts';
 import { Features } from '@/constants';
 import {
@@ -15,6 +15,7 @@ import {
   useGetSaleEstimatesState,
 } from '@/hooks/query';
 import { useGetPdfTemplates } from '@/hooks/query/pdf-templates';
+import { useTaxRates } from '@/hooks/query/tax-rates';
 import { useFeatureCan } from '@/hooks/state';
 
 type UseEstimateResult = ReturnType<typeof useEstimate>;
@@ -40,6 +41,7 @@ interface EstimateFormContextValue {
   customers: Customer[];
   branches: UseBranchesResult['data'];
   warehouses: UseWarehousesResult['data'];
+  taxRates: TaxRate[];
   isNewMode: boolean;
 
   isItemsFetching: boolean;
@@ -51,6 +53,7 @@ interface EstimateFormContextValue {
   isFeatureLoading: boolean;
   isBranchesLoading: boolean;
   isWarehouesLoading: boolean;
+  isTaxRatesLoading: boolean;
   isBranchesSuccess: boolean;
   isWarehousesSuccess: boolean;
 
@@ -95,12 +98,18 @@ function EstimateFormProvider({
   const { featureCan } = useFeatureCan();
   const isWarehouseFeatureCan = featureCan(Features.Warehouses);
   const isBranchFeatureCan = featureCan(Features.Branches);
+  const isSalesTaxFeatureCan = featureCan(Features.SalesTax);
 
   const {
     data: estimate,
     isFetching: isEstimateFetching,
     isLoading: isEstimateLoading,
   } = useEstimate(estimateId, { enabled: !!estimateId });
+
+  // Fetch tax rates.
+  const { data: taxRates, isLoading: isTaxRatesLoading } = useTaxRates({
+    enabled: isSalesTaxFeatureCan,
+  });
 
   // Handle fetch Items data table or list
   const {
@@ -168,6 +177,7 @@ function EstimateFormProvider({
     customers: customersData?.data ?? [],
     branches,
     warehouses,
+    taxRates: taxRates ?? [],
     isNewMode,
 
     isItemsFetching,
@@ -179,6 +189,7 @@ function EstimateFormProvider({
     isFeatureLoading,
     isBranchesLoading,
     isWarehouesLoading,
+    isTaxRatesLoading,
     isBranchesSuccess,
     isWarehousesSuccess,
     submitPayload,

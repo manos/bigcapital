@@ -39,6 +39,8 @@ export interface EstimateCustomizeValues extends BrandingTemplateValues {
   showSubtotal?: boolean;
   subtotalLabel?: string;
 
+  showTaxes?: boolean;
+
   showTotal?: boolean;
   totalLabel?: string;
 

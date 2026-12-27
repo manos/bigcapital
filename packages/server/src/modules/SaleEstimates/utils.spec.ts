@@ -33,6 +33,8 @@ describe('transformEstimateToPdfTemplate', () => {
 
     expect(attributes.subtotal).toEqual('25.00');
     expect(attributes.total).toEqual('$18.75');
+    expect(attributes.showLineTax).toBe(false);
+    expect(attributes.taxes).toEqual([]);
   });
 
   it('passes the discount amount with its percentage in the label', () => {
@@ -56,5 +58,69 @@ describe('transformEstimateToPdfTemplate', () => {
     );
 
     expect(attributes.adjustment).toEqual('$2.00');
+  });
+
+  it('includes per-line tax column and summary taxes breakdown when taxes are present', () => {
+    const attributes = transformEstimateToPdfTemplate(
+      transformedEstimate({
+        entries: [
+          {
+            item: { name: 'Consulting' },
+            description: 'Advisory',
+            rateFormatted: '$100.00',
+            quantityFormatted: '1',
+            taxRate: 10,
+            tax: { name: 'VAT', rate: 10 },
+            totalFormatted: '$110.00',
+          },
+          {
+            item: { name: 'Expense' },
+            description: 'Non-taxable',
+            rateFormatted: '$50.00',
+            quantityFormatted: '1',
+            taxRate: null,
+            totalFormatted: '$50.00',
+          },
+        ],
+        taxes: [
+          {
+            name: 'VAT',
+            taxRate: 10,
+            taxRateAmountFormatted: '$10.00',
+          },
+        ],
+        formattedSubtotal: '150.00',
+        discountAmountFormatted: '',
+        totalFormatted: '$160.00',
+      }),
+    );
+
+    expect(attributes.showLineTax).toBe(true);
+    expect(attributes.lines).toEqual([
+      {
+        item: 'Consulting',
+        description: 'Advisory',
+        rate: '$100.00',
+        quantity: '1',
+        taxRate: 'VAT (10%)',
+        total: '$110.00',
+      },
+      {
+        item: 'Expense',
+        description: 'Non-taxable',
+        rate: '$50.00',
+        quantity: '1',
+        taxRate: '-',
+        total: '$50.00',
+      },
+    ]);
+    expect(attributes.taxes).toEqual([
+      {
+        label: 'VAT (10%)',
+        amount: '$10.00',
+      },
+    ]);
+    expect(attributes.subtotal).toEqual('150.00');
+    expect(attributes.total).toEqual('$160.00');
   });
 });

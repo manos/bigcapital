@@ -172,16 +172,18 @@ export function transformToEditForm(
       Math.max(MIN_LINES_NUMBER - invoice.entries.length, 0),
     ),
   ];
+  const isInclusiveTax = Boolean(invoice.isInclusiveTax);
   const entries = FF.pipe(
     initialEntries,
     updateItemsEntriesTotal,
+    assignEntriesTaxAmount(isInclusiveTax),
     ensureEntriesHaveEmptyLine(defaultInvoiceEntry),
   );
 
   return {
     ...defaultInvoice,
     ...(transformToForm(invoice, defaultInvoice) as Partial<InvoiceFormValues>),
-    inclusiveExclusiveTax: invoice.isInclusiveTax
+    inclusiveExclusiveTax: isInclusiveTax
       ? TaxType.Inclusive
       : TaxType.Exclusive,
     entries,
