@@ -221,6 +221,9 @@ test("row menus follow the posting status and bulk uncategorization sends only e
     await expect(page.getByRole("menuitem")).toHaveCount(0);
   }
   await rows.nth(2).click({ button: "right" });
+  await expect(page.getByRole("menuitem")).toHaveCount(1);
+  await expect(page.getByRole("menuitem", { name: "Delete" })).toBeVisible();
+  await page.keyboard.press("Escape");
   await expect(page.getByRole("menuitem")).toHaveCount(0);
   await expect(table.getByLabel("Select row 2")).toBeDisabled();
   await expect(table.getByLabel("Select row 3")).toBeDisabled();
