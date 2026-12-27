@@ -1,5 +1,3 @@
-import type { SidebarMenuItem } from '@/constants/sidebarMenu';
-import { ISidebarMenuItemType } from '@/containers/Dashboard/Sidebar/interfaces';
 import type {
   ExtensionHomepageView,
   ExtensionRoute,
@@ -7,6 +5,8 @@ import type {
   ExtensionSidebarSubmenu,
   WebappExtension,
 } from './types';
+import type { SidebarMenuItem } from '@/constants/sidebarMenu';
+import { ISidebarMenuItemType } from '@/containers/Dashboard/Sidebar/interfaces';
 
 interface ExtensionModule {
   default?: WebappExtension;

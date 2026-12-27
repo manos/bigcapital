@@ -103,6 +103,7 @@ test('loads the selected bank account details and saves widget changes to organi
     });
 
     await page.goto('/');
+    await page.getByRole('tab', { name: 'Dashboard', exact: true }).click();
     const dashboard = page.getByRole('main', { name: 'Accounting dashboard' });
     const primaryCard = dashboard.getByRole('region', {
       name: primary.name,
@@ -177,6 +178,7 @@ test('loads the selected bank account details and saves widget changes to organi
 
     await page.evaluate(() => window.localStorage.clear());
     await page.reload();
+    await page.getByRole('tab', { name: 'Dashboard', exact: true }).click();
     await expect(
       dashboard.getByRole('heading', { level: 2 }).first(),
     ).toHaveText(payrollName);

@@ -1,6 +1,6 @@
-import type { WebappExtension } from '@/extensions/types';
 import { DashboardPage } from './DashboardPage';
 import { OverviewDashboard } from './OverviewDashboard';
+import type { WebappExtension } from '@/extensions/types';
 
 const dashboardExtension: WebappExtension = {
   id: 'dashboard',

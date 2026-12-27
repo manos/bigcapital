@@ -1,5 +1,5 @@
-import React, { useEffect, useState } from 'react';
 import { Tab, Tabs } from '@blueprintjs/core';
+import React, { useEffect, useState } from 'react';
 import styled from 'styled-components';
 import { HomepageContent } from './HomepageContent.js';
 import { HomepageProvider } from './HomepageProvider';

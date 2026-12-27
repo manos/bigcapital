@@ -1,8 +1,8 @@
 import React, { useEffect } from 'react';
+import { OverviewDashboard } from './OverviewDashboard';
 import type { WithDashboardActionsProps } from '@/containers/Dashboard/withDashboardActions';
 import { DashboardInsider } from '@/components/Dashboard';
 import { withDashboardActions } from '@/containers/Dashboard/withDashboardActions';
-import { OverviewDashboard } from './OverviewDashboard';
 
 type DashboardExtensionPageProps = WithDashboardActionsProps;
 

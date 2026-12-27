@@ -1,6 +1,6 @@
-import type React from 'react';
 import type { SidebarMenuItem } from '@/constants/sidebarMenu';
 import type { ISidebarMenuOverlayIds } from '@/containers/Dashboard/Sidebar/interfaces';
+import type React from 'react';
 
 export interface ExtensionRoute {
   path: string;

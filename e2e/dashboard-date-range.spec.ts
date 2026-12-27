@@ -31,6 +31,7 @@ test("selects fiscal year ranges from the dashboard date presets", async ({
   });
 
   await page.goto("/");
+  await page.getByRole("tab", { name: "Dashboard", exact: true }).click();
   const dashboard = page.getByRole("main", { name: "Accounting dashboard" });
   const dateRangeButton = dashboard.getByRole("button", {
     name: /^Date Range:/,
