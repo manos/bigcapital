@@ -37,8 +37,8 @@ import {
   WithDrawerActionsProps,
 } from '@/containers/Drawer/withDrawerActions';
 import { useFeatureCan } from '@/hooks/state';
-import { safeCallback } from '@/utils';
 import { useDuplicateBillAction } from '@/hooks/utils';
+import { safeCallback } from '@/utils';
 
 interface BillDetailActionsBarInnerProps
   extends WithDialogActionsProps,

@@ -34,6 +34,7 @@ export const transformSaleEstimateToDuplicateDTO = (
     customerId: saleEstimate.customerId,
     estimateDate,
     expirationDate,
+    isInclusiveTax: Boolean(saleEstimate.isInclusiveTax),
     ...(overrides.estimateNumber
       ? { estimateNumber: overrides.estimateNumber }
       : {}),

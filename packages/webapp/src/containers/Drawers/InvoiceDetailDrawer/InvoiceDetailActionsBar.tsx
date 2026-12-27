@@ -38,8 +38,8 @@ import {
   withDrawerActions,
   WithDrawerActionsProps,
 } from '@/containers/Drawer/withDrawerActions';
-import { ArrowBottomLeft } from '@/icons/ArrowBottomLeft';
 import { useDuplicateInvoiceAction } from '@/hooks/utils';
+import { ArrowBottomLeft } from '@/icons/ArrowBottomLeft';
 
 interface InvoiceDetailActionsBarInnerProps
   extends WithDialogActionsProps,

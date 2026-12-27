@@ -21,6 +21,7 @@ describe('DuplicateSaleEstimate', () => {
     branchId: 1,
     warehouseId: 2,
     pdfTemplateId: 3,
+    isInclusiveTax: true,
     deliveredAt: '2024-02-01 08:00:00',
     approvedAt: '2024-02-02 09:00:00',
     convertedToInvoiceId: 44,
@@ -58,6 +59,7 @@ describe('DuplicateSaleEstimate', () => {
     expect(dto.termsConditions).toBe('Standard terms.');
     expect(dto.sendToEmail).toBe('client@example.com');
     expect(dto.pdfTemplateId).toBe(3);
+    expect(dto.isInclusiveTax).toBe(true);
     expect((dto as any).deliveredAt).toBeUndefined();
     expect((dto as any).approvedAt).toBeUndefined();
     expect((dto as any).convertedToInvoiceId).toBeUndefined();

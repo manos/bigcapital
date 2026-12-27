@@ -30,8 +30,8 @@ import {
   withDrawerActions,
   WithDrawerActionsProps,
 } from '@/containers/Drawer/withDrawerActions';
-import { safeCallback } from '@/utils';
 import { useDuplicateReceiptAction } from '@/hooks/utils';
+import { safeCallback } from '@/utils';
 
 interface ReceiptDetailActionBarInnerProps
   extends WithDialogActionsProps,

@@ -45,8 +45,8 @@ import { withDialogActions } from '@/containers/Dialog/withDialogActions';
 import { withDrawerActions } from '@/containers/Drawer/withDrawerActions';
 import { useSaveSettings } from '@/hooks/query';
 import { useDownloadExportPdf } from '@/hooks/query/FinancialReports/use-export-pdf';
-import { useAbilityContext } from '@/hooks/utils/useAbilityContext';
 import { useDuplicateCreditNoteAction } from '@/hooks/utils';
+import { useAbilityContext } from '@/hooks/utils/useAbilityContext';
 
 interface CreditNotesActionsBarProps
   extends Pick<WithCreditNotesProps, 'creditNotesSelectedRows'>,
