@@ -1,4 +1,5 @@
 import { GetBankAccountTransactions } from './GetBankAccountTransactions';
+import { GetBankAccountTransactionsRepository } from './GetBankAccountTransactionsRepo.service';
 import { getBankAccountTransactionsDefaultQuery } from './_utils';
 
 const buildRepo = (overrides: Record<string, any> = {}) =>
@@ -102,5 +103,33 @@ describe('GetBankAccountTransactions', () => {
 
     expect(rows[0].runningBalance).toBe(70);
     expect(rows[1].runningBalance).toBe(100);
+  });
+
+  it('selects real column accountType (not virtual accountNormal) in initAccountNormal', async () => {
+    const select = jest.fn().mockReturnThis();
+    const findById = jest.fn().mockResolvedValue({
+      accountType: 'credit-card',
+      accountNormal: 'credit',
+    });
+    const accountModel = (() => ({
+      query: () => ({ select, findById }),
+    })) as any;
+
+    const repo = new GetBankAccountTransactionsRepository(
+      accountModel,
+      jest.fn() as any,
+      jest.fn() as any,
+      jest.fn() as any,
+    );
+    repo.setQuery({
+      ...getBankAccountTransactionsDefaultQuery(),
+      accountId: 42,
+    } as any);
+
+    await repo.initAccountNormal();
+
+    expect(select).toHaveBeenCalledWith('accountType');
+    expect(findById).toHaveBeenCalledWith(42);
+    expect(repo.accountNormal).toBe('credit');
   });
 });

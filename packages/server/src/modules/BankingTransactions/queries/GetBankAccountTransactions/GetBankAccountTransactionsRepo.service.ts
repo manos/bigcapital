@@ -70,7 +70,7 @@ export class GetBankAccountTransactionsRepository {
   async initAccountNormal(): Promise<void> {
     const account = await this.accountModel()
       .query()
-      .select('accountNormal')
+      .select('accountType')
       .findById(this.query.accountId);
 
     this.accountNormal = account?.accountNormal || 'debit';
