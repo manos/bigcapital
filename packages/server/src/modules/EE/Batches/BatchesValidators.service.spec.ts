@@ -68,6 +68,23 @@ describe('required item batches', () => {
       ]),
     ).resolves.toBeUndefined();
   });
+
+  it('skips BATCH_ALLOCATIONS_REQUIRED when requireBatchAllocations is false while still validating provided allocations', async () => {
+    itemQuery.whereIn.mockClear();
+
+    await expect(
+      validator.validateEntriesBatches([{ itemId: 1, quantity: 2 }], {
+        requireBatchAllocations: false,
+      }),
+    ).resolves.toBeUndefined();
+    expect(itemQuery.whereIn).not.toHaveBeenCalled();
+
+    await expect(
+      validator.validateEntriesBatches([{ itemId: 2, batchId: 5 }], {
+        requireBatchAllocations: false,
+      }),
+    ).rejects.toMatchObject({ errorType: 'BATCH_ITEM_MISMATCH' });
+  });
 });
 
 describe('warehouse batch availability', () => {

@@ -19,7 +19,6 @@ const DUPLICATED_BILL_FIELDS = [
 
 export const transformBillToDuplicateDTO = (
   bill: Record<string, any>,
-  overrides: { billNumber?: string },
 ): CreateBillDto => {
   const { date: billDate, dueDate } = computeDuplicateDates(
     bill.billDate,
@@ -36,7 +35,6 @@ export const transformBillToDuplicateDTO = (
     vendorId: bill.vendorId,
     billDate,
     dueDate,
-    ...(overrides.billNumber ? { billNumber: overrides.billNumber } : {}),
     isInclusiveTax: Boolean(bill.isInclusiveTax),
     open: false,
     entries,

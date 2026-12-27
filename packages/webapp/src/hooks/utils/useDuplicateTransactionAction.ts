@@ -1,4 +1,5 @@
 import { Intent } from '@blueprintjs/core';
+import { useRef } from 'react';
 import intl from 'react-intl-universal';
 import { useHistory } from 'react-router-dom';
 import { AppToaster } from '@/components';
@@ -11,6 +12,13 @@ import {
   useDuplicateJournal,
   useDuplicateReceipt,
 } from '@/hooks/query';
+
+type ApiErrorWithData = Error & {
+  data?: {
+    message?: string;
+    errors?: Array<{ message?: string; type?: string }>;
+  };
+};
 
 interface DuplicateActionConfig {
   mutateAsync: (id: number) => Promise<{ id: number }>;
@@ -31,9 +39,14 @@ export function useDuplicateTransactionAction({
   getEditPath,
 }: DuplicateActionConfig) {
   const history = useHistory();
+  const inFlightRef = useRef(false);
 
-  const duplicateTransaction = (id: number, onDuplicated?: () => void) =>
-    mutateAsync(id)
+  const duplicateTransaction = (id: number, onDuplicated?: () => void) => {
+    if (isPending || inFlightRef.current) {
+      return Promise.resolve();
+    }
+    inFlightRef.current = true;
+    return mutateAsync(id)
       .then(({ id: newId }) => {
         AppToaster.show({
           message: intl.get(successMessageId),
@@ -42,12 +55,21 @@ export function useDuplicateTransactionAction({
         onDuplicated?.();
         history.push(getEditPath(newId));
       })
-      .catch((error: Error) => {
+      .catch((error: ApiErrorWithData) => {
+        const message =
+          error?.data?.errors?.[0]?.message ||
+          error?.data?.errors?.[0]?.type ||
+          error?.data?.message ||
+          intl.get('something_went_wrong');
         AppToaster.show({
-          message: error.message || intl.get('something_went_wrong'),
+          message,
           intent: Intent.DANGER,
         });
+      })
+      .finally(() => {
+        inFlightRef.current = false;
       });
+  };
 
   return { duplicateTransaction, isDuplicating: isPending };
 }
