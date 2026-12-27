@@ -205,7 +205,7 @@ export function EstimateSendMailReceipt({
             borderBottomColor={'#D9D9D9'}
           >
             <x.span>
-              {tax.name} [{tax.taxRate}%]
+              {tax.name} [{Number(tax.taxRate)}%]
             </x.span>
             <x.span fontSize={15}>{tax.taxRateAmountFormatted}</x.span>
           </Group>

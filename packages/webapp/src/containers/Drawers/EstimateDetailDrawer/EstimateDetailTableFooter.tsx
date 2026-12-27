@@ -36,18 +36,16 @@ export function EstimateDetailTableFooter() {
     <EstimateDetailsFooterRoot>
       <EstimateTotalLines labelColWidth={'180px'} amountColWidth={'180px'}>
         <TotalLine
-          title={<T id={'estimate.details.subtotal'} />}
+          title={
+            estimateWithTaxes.isInclusiveTax ? (
+              <T id={'estimate.details.subtotal_tax_inclusive'} />
+            ) : (
+              <T id={'estimate.details.subtotal'} />
+            )
+          }
           value={estimate.formattedSubtotal}
           borderStyle={TotalLineBorderStyle.SingleDark}
         />
-        {(estimateWithTaxes.taxes ?? []).map((taxRate) => (
-          <TotalLine
-            key={taxRate.id}
-            title={`${taxRate.name} [${taxRate.taxRate}%]`}
-            value={taxRate.taxRateAmountFormatted}
-            textStyle={TotalLineTextStyle.Regular}
-          />
-        ))}
         {estimate?.discountAmountFormatted && (
           <TotalLine
             title={
@@ -66,6 +64,14 @@ export function EstimateDetailTableFooter() {
             textStyle={TotalLineTextStyle.Regular}
           />
         )}
+        {(estimateWithTaxes.taxes ?? []).map((taxRate) => (
+          <TotalLine
+            key={taxRate.id}
+            title={`${taxRate.name} [${Number(taxRate.taxRate)}%]`}
+            value={taxRate.taxRateAmountFormatted}
+            textStyle={TotalLineTextStyle.Regular}
+          />
+        ))}
         <TotalLine
           title={<T id={'estimate.details.total'} />}
           value={estimate.totalFormatted}

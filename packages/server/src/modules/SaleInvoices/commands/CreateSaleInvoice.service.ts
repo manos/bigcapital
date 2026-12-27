@@ -120,6 +120,18 @@ export class CreateSaleInvoice {
     }
     // Creates a new sale invoice and associated transactions under unit of work env.
     return this.uow.withTransaction(async (trx: Knex.Transaction) => {
+      if (effectiveSaleInvoiceDTO.fromEstimateId) {
+        const lockedEstimate = await this.saleEstimateModel()
+          .query(trx)
+          .findById(effectiveSaleInvoiceDTO.fromEstimateId)
+          .forUpdate()
+          .throwIfNotFound();
+
+        this.commandEstimateValidators.validateEstimateNotConverted(
+          lockedEstimate,
+        );
+      }
+
       // Triggers `onSaleInvoiceCreating` event.
       await this.eventPublisher.emitAsync(events.saleInvoice.onCreating, {
         saleInvoiceDTO: effectiveSaleInvoiceDTO,

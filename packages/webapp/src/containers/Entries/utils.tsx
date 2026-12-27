@@ -455,8 +455,8 @@ export const aggregateItemEntriesTaxRates =
 
         return {
           taxRateId,
-          taxRate: taxRate.rate,
-          label: `${taxRate.name} [${taxRate.rate}%]`,
+          taxRate: Number(taxRate.rate),
+          label: `${taxRate.name} [${Number(taxRate.rate)}%]`,
           taxAmount: totalTaxAmount,
           taxAmountFormatted,
         };

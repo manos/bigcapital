@@ -35,6 +35,7 @@ describe('transformEstimateToPdfTemplate', () => {
     expect(attributes.total).toEqual('$18.75');
     expect(attributes.showLineTax).toBe(false);
     expect(attributes.taxes).toEqual([]);
+    expect(attributes.subtotalLabel).toBeUndefined();
   });
 
   it('passes the discount amount with its percentage in the label', () => {
@@ -60,16 +61,17 @@ describe('transformEstimateToPdfTemplate', () => {
     expect(attributes.adjustment).toEqual('$2.00');
   });
 
-  it('includes per-line tax column and summary taxes breakdown when taxes are present', () => {
+  it('includes per-line tax column with clean numeric rates and summary taxes breakdown', () => {
     const attributes = transformEstimateToPdfTemplate(
       transformedEstimate({
+        isInclusiveTax: false,
         entries: [
           {
             item: { name: 'Consulting' },
             description: 'Advisory',
             rateFormatted: '$100.00',
             quantityFormatted: '1',
-            taxRate: 10,
+            taxRate: '10.00',
             tax: { name: 'VAT', rate: 10 },
             totalFormatted: '$110.00',
           },
@@ -85,7 +87,7 @@ describe('transformEstimateToPdfTemplate', () => {
         taxes: [
           {
             name: 'VAT',
-            taxRate: 10,
+            taxRate: '10.00',
             taxRateAmountFormatted: '$10.00',
           },
         ],
@@ -96,6 +98,7 @@ describe('transformEstimateToPdfTemplate', () => {
     );
 
     expect(attributes.showLineTax).toBe(true);
+    expect(attributes.subtotalLabel).toBeUndefined();
     expect(attributes.lines).toEqual([
       {
         item: 'Consulting',
@@ -122,5 +125,33 @@ describe('transformEstimateToPdfTemplate', () => {
     ]);
     expect(attributes.subtotal).toEqual('150.00');
     expect(attributes.total).toEqual('$160.00');
+  });
+
+  it('labels subtotal as Subtotal (Tax Inclusive) when isInclusiveTax is true', () => {
+    const attributes = transformEstimateToPdfTemplate(
+      transformedEstimate({
+        isInclusiveTax: true,
+        entries: [
+          {
+            item: { name: 'Consulting' },
+            description: '',
+            rateFormatted: '$110.00',
+            quantityFormatted: '1',
+            taxRate: '10.00',
+            tax: { name: 'VAT', rate: 10 },
+            totalFormatted: '$110.00',
+          },
+        ],
+        taxes: [
+          {
+            name: 'VAT',
+            taxRate: 10,
+            taxRateAmountFormatted: '$10.00',
+          },
+        ],
+      }),
+    );
+
+    expect(attributes.subtotalLabel).toEqual('Subtotal (Tax Inclusive)');
   });
 });

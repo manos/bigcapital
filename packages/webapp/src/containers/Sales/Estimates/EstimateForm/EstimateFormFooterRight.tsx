@@ -11,6 +11,7 @@ import {
 } from './utils';
 import type { EstimateFormValues } from './utils';
 import {
+  T,
   TotalLines,
   TotalLine,
   TotalLineBorderStyle,
@@ -39,11 +40,12 @@ export function EstimateFormFooterRight() {
     <EstimateTotalLines labelColWidth={'180px'} amountColWidth={'180px'}>
       <TotalLine
         title={
-          <>
-            {isSalesTaxFeatureCan && inclusiveExclusiveTax === TaxType.Inclusive
-              ? 'Subtotal (Tax Inclusive)'
-              : 'Subtotal'}
-          </>
+          isSalesTaxFeatureCan &&
+          inclusiveExclusiveTax === TaxType.Inclusive ? (
+            <T id={'estimate_form.label.subtotal_tax_inclusive'} />
+          ) : (
+            <T id={'estimate_form.label.subtotal'} />
+          )
         }
         value={subtotalFormatted}
       />
@@ -63,7 +65,13 @@ export function EstimateFormFooterRight() {
           />
         ))}
       <TotalLine
-        title={currencyCode ? `Total (${currencyCode})` : 'Total'}
+        title={
+          currencyCode ? (
+            <T id={'total_currency'} values={{ currency: currencyCode }} />
+          ) : (
+            <T id={'estimate_form.label.total'} />
+          )
+        }
         value={totalFormatted}
         borderStyle={TotalLineBorderStyle.SingleDark}
         textStyle={TotalLineTextStyle.Bold}

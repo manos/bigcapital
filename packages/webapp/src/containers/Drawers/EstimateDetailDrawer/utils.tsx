@@ -54,12 +54,12 @@ export const useEstimateReadonlyEntriesColumns = () => {
       },
       {
         id: 'taxRate',
-        Header: 'Tax rate',
+        Header: intl.get('estimate.details.tax_rate'),
         accessor: (entry: any) =>
           entry.tax?.name
-            ? `${entry.tax.name} (${entry.taxRate}%)`
+            ? `${entry.tax.name} (${Number(entry.taxRate)}%)`
             : entry.taxRate
-              ? `${entry.taxRate}%`
+              ? `${Number(entry.taxRate)}%`
               : '',
         align: 'right',
         disableSortBy: true,

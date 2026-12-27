@@ -24,8 +24,8 @@ export const transformEstimateToPdfTemplate = (
             taxRate:
               entry.taxRate != null && Number(entry.taxRate) > 0
                 ? entry.tax?.name
-                  ? `${entry.tax.name} (${entry.taxRate}%)`
-                  : `${entry.taxRate}%`
+                  ? `${entry.tax.name} (${Number(entry.taxRate)}%)`
+                  : `${Number(entry.taxRate)}%`
                 : '-',
           }
         : {}),
@@ -35,13 +35,16 @@ export const transformEstimateToPdfTemplate = (
       label:
         tax.taxRate != null
           ? tax.name
-            ? `${tax.name} (${tax.taxRate}%)`
-            : `${tax.taxRate}%`
+            ? `${tax.name} (${Number(tax.taxRate)}%)`
+            : `${Number(tax.taxRate)}%`
           : tax.name,
       amount: tax.taxRateAmountFormatted,
     })),
     total: estimate.totalFormatted,
     subtotal: estimate.formattedSubtotal,
+    ...(estimate.isInclusiveTax
+      ? { subtotalLabel: 'Subtotal (Tax Inclusive)' }
+      : {}),
     discount: estimate.discountAmountFormatted,
     discountLabel: estimate.discountPercentageFormatted
       ? `Discount [${estimate.discountPercentageFormatted}]`

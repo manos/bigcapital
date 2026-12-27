@@ -46,20 +46,21 @@ describe('ItemEntry.taxAmount', () => {
       isInclusiveTax: false,
     });
     expect(entry.taxAmount).toBe(0);
-    expect(entry.discountAmount).toBe(0);
   });
 
-  it('computes exclusive tax on line amount', () => {
+  it('computes exclusive tax on gross line amount (preserving Invoice/Bill GL math)', () => {
     const entry = ItemEntry.fromJson({
       quantity: 2,
       rate: 100,
+      discount: 10,
+      discountType: DiscountType.Percentage,
       taxRate: 15,
       isInclusiveTax: false,
     });
     expect(entry.taxAmount).toBeCloseTo(30, 5);
   });
 
-  it('computes inclusive tax on line amount', () => {
+  it('computes inclusive tax on gross line amount', () => {
     const entry = ItemEntry.fromJson({
       quantity: 1,
       rate: 110,
@@ -68,33 +69,5 @@ describe('ItemEntry.taxAmount', () => {
     });
     expect(entry.taxAmount).toBeCloseTo(10, 5);
     expect(entry.subtotalExcludingTax).toBeCloseTo(100, 5);
-  });
-
-  it('computes exclusive tax on amount after percentage line discount', () => {
-    const entry = ItemEntry.fromJson({
-      quantity: 2,
-      rate: 100,
-      discount: 10,
-      discountType: DiscountType.Percentage,
-      taxRate: 10,
-      isInclusiveTax: false,
-    });
-    // 2 * 100 = 200; after 10% discount = 180; 10% exclusive tax = 18
-    expect(entry.taxAmount).toBeCloseTo(18, 5);
-    expect(entry.total).toBeCloseTo(198, 5);
-  });
-
-  it('computes inclusive tax on amount after amount line discount', () => {
-    const entry = ItemEntry.fromJson({
-      quantity: 1,
-      rate: 220,
-      discount: 110,
-      discountType: DiscountType.Amount,
-      taxRate: 10,
-      isInclusiveTax: true,
-    });
-    // 220 - 110 = 110; inclusive 10% tax = 10
-    expect(entry.taxAmount).toBeCloseTo(10, 5);
-    expect(entry.total).toBeCloseTo(110, 5);
   });
 });

@@ -112,13 +112,14 @@ export class SaleEstimateTransfromer extends Transformer {
   };
 
   /**
-   * Retrieves formatted subtotal in foreign/local currency.
+   * Retrieves formatted subtotal in base currency.
    * @param {SaleEstimate} estimate
    * @returns {string}
    */
   protected subtotalLocalFormatted = (estimate: SaleEstimate): string => {
     return this.formatNumber(estimate.subtotalLocal, {
-      currencyCode: estimate.currencyCode,
+      currencyCode:
+        this.context?.organization?.baseCurrency ?? estimate.currencyCode,
     });
   };
 

@@ -26,21 +26,32 @@ export class ConvertSaleEstimate {
     trx?: Knex.Transaction,
   ): Promise<void> {
     // Retrieve details of the given sale estimate.
-    const _saleEstimate = await this.saleEstimateModel()
+    const existingEstimate = await this.saleEstimateModel()
       .query(trx)
       .findById(estimateId)
       .throwIfNotFound();
 
-    // Marks the estimate as converted from the givne invoice.
+    const convertedToInvoiceAt = moment().toMySqlDateTime();
+
+    // Marks the estimate as converted from the given invoice.
     await this.saleEstimateModel().query(trx).where('id', estimateId).patch({
       convertedToInvoiceId: invoiceId,
-      convertedToInvoiceAt: moment().toMySqlDateTime(),
+      convertedToInvoiceAt,
+    });
+
+    const saleEstimate = Object.assign(existingEstimate, {
+      convertedToInvoiceId: invoiceId,
+      convertedToInvoiceAt,
     });
 
     // Triggers `onSaleEstimateConvertedToInvoice` event.
     await this.eventPublisher.emitAsync(
       events.saleEstimate.onConvertedToInvoice,
-      {},
+      {
+        saleEstimate,
+        saleEstimateId: estimateId,
+        trx,
+      },
     );
   }
 }

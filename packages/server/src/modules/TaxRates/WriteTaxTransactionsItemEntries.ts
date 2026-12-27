@@ -38,6 +38,8 @@ export class WriteTaxTransactionsItemEntries {
     if (!isSalesTaxEnabled) return;
 
     const aggregatedEntries = this.aggregateItemEntriesByTaxCode(itemEntries);
+    if (aggregatedEntries.length === 0) return;
+
     const entriesTaxRateIds = aggregatedEntries.map((entry) => entry.taxRateId);
 
     const taxRates = await this.taxRateModel()
@@ -70,14 +72,12 @@ export class WriteTaxTransactionsItemEntries {
     referenceId: number,
     trx?: Knex.Transaction,
   ) {
-    await Promise.all([
-      this.removeTaxTransactionsFromItemEntries(
-        referenceId,
-        referenceType,
-        trx,
-      ),
-      this.writeTaxTransactionsFromItemEntries(itemEntries, trx),
-    ]);
+    await this.removeTaxTransactionsFromItemEntries(
+      referenceId,
+      referenceType,
+      trx,
+    );
+    await this.writeTaxTransactionsFromItemEntries(itemEntries, trx);
   }
 
   /**
@@ -106,11 +106,6 @@ export class WriteTaxTransactionsItemEntries {
     referenceType: string,
     trx?: Knex.Transaction,
   ) {
-    const isSalesTaxEnabled = await this.featuresManager.accessible(
-      Features.SALES_TAX,
-    );
-    if (!isSalesTaxEnabled) return;
-
     await this.taxRateTransactionModel()
       .query(trx)
       .where({ referenceType, referenceId })

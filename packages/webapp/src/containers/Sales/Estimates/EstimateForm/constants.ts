@@ -1,6 +1,13 @@
+import intl from 'react-intl-universal';
 import { TaxType } from '@/interfaces/TaxRates';
 
-export const InclusiveButtonOptions = [
-  { key: TaxType.Inclusive, label: 'Inclusive of Tax' },
-  { key: TaxType.Exclusive, label: 'Exclusive of Tax' },
+export const getInclusiveButtonOptions = () => [
+  {
+    key: TaxType.Inclusive,
+    label: intl.get('estimate_form.label.inclusive_of_tax'),
+  },
+  {
+    key: TaxType.Exclusive,
+    label: intl.get('estimate_form.label.exclusive_of_tax'),
+  },
 ];

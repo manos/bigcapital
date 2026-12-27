@@ -52,7 +52,8 @@ describe('SaleEstimateTransfromer', () => {
       }),
     ];
 
-    // Subtotal: 200 + 180 + 50 = 430; Tax: (10% of 200 = 20) + (5% of 180 = 9) = 29; Total = 459
+    // Subtotal (after line discounts): 200 + 180 + 50 = 430
+    // Tax: (10% of 200 = 20) + (5% of 200 = 10) = 30; Total = 460
     const estimate = Object.assign(new SaleEstimate(), {
       id: 100,
       amount: 430,
@@ -60,7 +61,7 @@ describe('SaleEstimateTransfromer', () => {
       discountType: DiscountType.Amount,
       adjustment: 0,
       isInclusiveTax: false,
-      taxAmountWithheld: 29,
+      taxAmountWithheld: 30,
       currencyCode: 'USD',
       exchangeRate: 1,
       estimateDate: '2026-01-01',
@@ -86,11 +87,11 @@ describe('SaleEstimateTransfromer', () => {
     const result = createTransformer().work(estimate);
 
     expect(result.isInclusiveTax).toBe(false);
-    expect(result.taxAmountWithheld).toBe(29);
+    expect(result.taxAmountWithheld).toBe(30);
     expect(result.subtotal).toBe(430);
-    expect(result.total).toBe(459);
-    expect(result.totalFormatted).toBe('$459.00');
-    expect(result.taxAmountWithheldFormatted).toBe('29.00');
+    expect(result.total).toBe(460);
+    expect(result.totalFormatted).toBe('$460.00');
+    expect(result.taxAmountWithheldFormatted).toBe('30.00');
 
     expect(result.taxes).toHaveLength(2);
     expect(result.taxes[0]).toMatchObject({
@@ -106,14 +107,14 @@ describe('SaleEstimateTransfromer', () => {
       taxRateCode: 'GST5',
       taxRate: 5,
       taxRateId: 2,
-      taxRateAmount: 9,
-      taxRateAmountFormatted: '9.00',
+      taxRateAmount: 10,
+      taxRateAmountFormatted: '10.00',
     });
 
     expect(result.entries[0].taxRateId).toBe(1);
     expect(result.entries[0].taxRate).toBe(10);
     expect(result.entries[0].taxAmount).toBe(20);
-    expect(result.entries[1].taxAmount).toBe(9);
+    expect(result.entries[1].taxAmount).toBe(10);
     expect(result.entries[2].taxAmount).toBe(0);
   });
 
@@ -166,6 +167,32 @@ describe('SaleEstimateTransfromer', () => {
     expect(result.total).toBe(110);
     expect(result.totalFormatted).toBe('$110.00');
     expect(result.taxes[0].taxRateAmount).toBeCloseTo(10, 5);
+  });
+
+  it('formats base-currency local amounts with organization baseCurrency for foreign estimates', () => {
+    const estimate = Object.assign(new SaleEstimate(), {
+      id: 103,
+      amount: 100,
+      discount: 0,
+      discountType: DiscountType.Amount,
+      adjustment: 0,
+      isInclusiveTax: false,
+      taxAmountWithheld: 10,
+      currencyCode: 'EUR',
+      exchangeRate: 1.5,
+      entries: [],
+      taxes: [],
+      attachments: [],
+    });
+
+    const result = createTransformer().work(estimate);
+
+    expect(result.subtotalLocal).toBe(150);
+    expect(result.subtotalLocalFormatted).toBe('150.00');
+    expect(result.taxAmountWithheldLocal).toBe(15);
+    expect(result.taxAmountWithheldLocalFormatted).toBe('15.00');
+    expect(result.totalLocal).toBe(165);
+    expect(result.totalLocalFormatted).toBe('$165.00');
   });
 
   it('synthesizes grouped taxes breakdown from entries when taxes relation is empty', () => {
