@@ -9,6 +9,7 @@ import {
   Delete,
   Get,
   Param,
+  ParseIntPipe,
   Post,
   Put,
   Query,
@@ -19,6 +20,7 @@ import { GetExpensesQueryDto } from './dtos/GetExpensesQuery.dto';
 import {
   ApiExtraModels,
   ApiOperation,
+  ApiParam,
   ApiResponse,
   ApiTags,
   getSchemaPath,
@@ -134,6 +136,29 @@ export class ExpensesController {
   @ApiOperation({ summary: 'Publish the given expense transaction.' })
   public publishExpense(@Param('id') expenseId: number) {
     return this.expensesApplication.publishExpense(expenseId);
+  }
+
+  @Post(':id/duplicate')
+  @RequirePermission(ExpenseAction.Create, AbilitySubject.Expense)
+  @ApiOperation({
+    summary: 'Duplicate the given expense transaction.',
+    description:
+      'Creates a draft copy of the expense with the same payment account, payee, expense categories, description, currency and reference, dated today. Attachments and published status are not copied.',
+  })
+  @ApiResponse({
+    status: 201,
+    description: 'The expense has been successfully duplicated.',
+    schema: { $ref: getSchemaPath(ExpenseResponseDto) },
+  })
+  @ApiResponse({ status: 404, description: 'Expense not found.' })
+  @ApiParam({
+    name: 'id',
+    required: true,
+    type: Number,
+    description: 'The expense id',
+  })
+  public duplicateExpense(@Param('id', ParseIntPipe) expenseId: number) {
+    return this.expensesApplication.duplicateExpense(expenseId);
   }
 
   /**

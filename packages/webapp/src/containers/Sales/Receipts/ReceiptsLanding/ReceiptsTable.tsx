@@ -21,6 +21,7 @@ import { isSmallTableSize, TABLES } from '@/constants/tables';
 import { withAlertActions } from '@/containers/Alert/withAlertActions';
 import { withDialogActions } from '@/containers/Dialog/withDialogActions';
 import { withDrawerActions } from '@/containers/Drawer/withDrawerActions';
+import { useDuplicateReceiptAction } from '@/hooks/utils';
 
 const Table = createDashboardListTable({
   tableName: TABLES.RECEIPTS,
@@ -77,6 +78,11 @@ function ReceiptsDataTable({
     history.push(`/receipts/${id}/edit`);
   };
 
+  const { duplicateReceipt } = useDuplicateReceiptAction();
+  const handleDuplicateReceipt = ({ id }: ReceiptTableRow) => {
+    duplicateReceipt(id);
+  };
+
   // Handles receipt delete action.
   const handleDeleteReceipt = (receipt: ReceiptTableRow) => {
     openAlert('receipt-delete', { receiptId: receipt.id });
@@ -108,6 +114,7 @@ function ReceiptsDataTable({
 
   const actions = {
     onEdit: handleEditReceipt,
+    onDuplicate: handleDuplicateReceipt,
     onDelete: handleDeleteReceipt,
     onClose: handleCloseReceipt,
     onViewDetails: handleViewDetailReceipt,

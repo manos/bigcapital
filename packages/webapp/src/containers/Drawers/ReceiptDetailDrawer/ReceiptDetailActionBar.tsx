@@ -31,6 +31,7 @@ import {
   WithDrawerActionsProps,
 } from '@/containers/Drawer/withDrawerActions';
 import { safeCallback } from '@/utils';
+import { useDuplicateReceiptAction } from '@/hooks/utils';
 
 interface ReceiptDetailActionBarInnerProps
   extends WithDialogActionsProps,
@@ -54,10 +55,18 @@ function ReceiptDetailActionBarInner({
   const history = useHistory();
   const { receiptId } = useReceiptDetailDrawerContext();
 
+  const { duplicateReceipt, isDuplicating } = useDuplicateReceiptAction();
+
   // Handle edit sale receipt.
   const onEditReceipt = () => {
     history.push(`/receipts/${receiptId}/edit`);
     closeDrawer(DRAWERS.RECEIPT_DETAILS);
+  };
+
+  // Handle duplicate sale receipt.
+  const handleDuplicateReceipt = () => {
+    if (!receiptId) return;
+    duplicateReceipt(receiptId, () => closeDrawer(DRAWERS.RECEIPT_DETAILS));
   };
 
   // Handle delete sale receipt.
@@ -88,6 +97,18 @@ function ReceiptDetailActionBarInner({
             onClick={safeCallback(onEditReceipt)}
           />
           <NavbarDivider />
+        </Can>
+        <Can I={SaleReceiptAction.Create} a={AbilitySubject.Receipt}>
+          <Button
+            className={Classes.MINIMAL}
+            icon={<Icon icon="content-copy" iconSize={16} />}
+            text={<T id={'duplicate'} />}
+            onClick={handleDuplicateReceipt}
+            disabled={isDuplicating}
+          />
+          <NavbarDivider />
+        </Can>
+        <Can I={SaleReceiptAction.Edit} a={AbilitySubject.Receipt}>
           <Button
             className={Classes.MINIMAL}
             text={'Send Mail'}

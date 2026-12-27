@@ -289,4 +289,28 @@ export class SaleReceiptsController {
   closeSaleReceipt(@Param('id', ParseIntPipe) id: number) {
     return this.saleReceiptApplication.closeSaleReceipt(id);
   }
+
+  @Post(':id/duplicate')
+  @UseGuards(AuthorizationGuard, PermissionGuard)
+  @RequirePermission(SaleReceiptAction.Create, AbilitySubject.SaleReceipt)
+  @ApiOperation({
+    summary: 'Duplicate the given sale receipt.',
+    description:
+      'Creates a draft copy of the sale receipt with the same customer, deposit account, line items, message, statement, discount and adjustment, dated today and numbered with the next unused receipt number. Attachments and closed status are not copied.',
+  })
+  @ApiResponse({
+    status: 201,
+    description: 'The sale receipt has been successfully duplicated.',
+    schema: { $ref: getSchemaPath(SaleReceiptResponseDto) },
+  })
+  @ApiResponse({ status: 404, description: 'Sale receipt not found.' })
+  @ApiParam({
+    name: 'id',
+    required: true,
+    type: Number,
+    description: 'The sale receipt id',
+  })
+  duplicateSaleReceipt(@Param('id', ParseIntPipe) id: number) {
+    return this.saleReceiptApplication.duplicateSaleReceipt(id);
+  }
 }

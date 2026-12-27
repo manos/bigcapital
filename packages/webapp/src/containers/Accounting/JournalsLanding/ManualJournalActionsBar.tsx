@@ -5,10 +5,13 @@ import {
   NavbarDivider,
   Intent,
   Alignment,
+  Position,
+  Tooltip,
 } from '@blueprintjs/core';
 import * as FF from 'fp-ts/function';
 import { isEmpty } from 'lodash';
 import React from 'react';
+import intl from 'react-intl-universal';
 import { useHistory } from 'react-router-dom';
 import { useBulkDeleteManualJournalsDialog } from './hooks/use-bulk-delete-manual-journals-dialog';
 import { useManualJournalsContext } from './ManualJournalsListProvider';
@@ -36,6 +39,7 @@ import { withDialogActions } from '@/containers/Dialog/withDialogActions';
 import { useSaveSettings } from '@/hooks/query';
 import { useDownloadExportPdf } from '@/hooks/query/FinancialReports/use-export-pdf';
 import { useRefreshJournals } from '@/hooks/query/manual-journals';
+import { useDuplicateJournalAction } from '@/hooks/utils';
 
 interface ManualJournalActionsBarInnerProps
   extends Pick<WithManualJournalsProps, 'manualJournalsSelectedRows'>,
@@ -93,6 +97,14 @@ function ManualJournalActionsBarInner({
     openBulkDeleteDialog(manualJournalsSelectedRows);
   };
 
+  const { duplicateJournal, isDuplicating } = useDuplicateJournalAction();
+  const isSingleSelection = manualJournalsSelectedRows.length === 1;
+  const handleDuplicate = () => {
+    if (isSingleSelection) {
+      duplicateJournal(manualJournalsSelectedRows[0]);
+    }
+  };
+
   // Handle tab change.
   const handleTabChange = (view?: { slig?: string }) => {
     setManualJournalsTableState({ viewSlug: view ? view.slig : null });
@@ -127,6 +139,21 @@ function ManualJournalActionsBarInner({
     return (
       <DashboardActionsBar>
         <NavbarGroup>
+          <Can I={ManualJournalAction.Create} a={AbilitySubject.ManualJournal}>
+            <Tooltip
+              content={intl.get('select_a_single_journal_to_duplicate')}
+              disabled={isSingleSelection}
+              position={Position.BOTTOM}
+            >
+              <Button
+                className={Classes.MINIMAL}
+                icon={<Icon icon="content-copy" iconSize={16} />}
+                text={<T id={'duplicate'} />}
+                onClick={handleDuplicate}
+                disabled={!isSingleSelection || isDuplicating}
+              />
+            </Tooltip>
+          </Can>
           <Button
             className={Classes.MINIMAL}
             icon={<Icon icon="trash-16" iconSize={16} />}

@@ -27,6 +27,7 @@ export type InvoiceTableRow = NonNullable<
 
 interface InvoiceActionsPayload {
   onEdit: (invoice: InvoiceTableRow) => void;
+  onDuplicate: (invoice: InvoiceTableRow) => void;
   onDeliver: (invoice: InvoiceTableRow) => void;
   onDelete: (invoice: InvoiceTableRow) => void;
   onConvert: (invoice: InvoiceTableRow) => void;
@@ -124,6 +125,7 @@ export const handleDeleteErrors = (errors: DeleteError[]) => {
 export function ActionsMenu({
   payload: {
     onEdit,
+    onDuplicate,
     onDeliver,
     onDelete,
     onConvert,
@@ -148,6 +150,15 @@ export function ActionsMenu({
           text={intl.get('edit_invoice')}
           onClick={safeCallback(onEdit, original)}
         />
+      </Can>
+      <Can I={SaleInvoiceAction.Create} a={AbilitySubject.Invoice}>
+        <MenuItem
+          icon={<Icon icon="content-copy" iconSize={16} />}
+          text={intl.get('duplicate')}
+          onClick={safeCallback(onDuplicate, original)}
+        />
+      </Can>
+      <Can I={SaleInvoiceAction.Edit} a={AbilitySubject.Invoice}>
         <MenuItem
           icon={<Icon icon="convert_to" />}
           text={intl.get('invoice.convert_to_credit_note')}

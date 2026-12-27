@@ -18,6 +18,7 @@ import { isSmallTableSize, TABLES } from '@/constants/tables';
 import { withAlertActions } from '@/containers/Alert/withAlertActions';
 import { withDialogActions } from '@/containers/Dialog/withDialogActions';
 import { withDrawerActions } from '@/containers/Drawer/withDrawerActions';
+import { useDuplicateInvoiceAction } from '@/hooks/utils';
 
 const Table = createDashboardListTable({
   tableName: TABLES.INVOICES,
@@ -68,6 +69,11 @@ function InvoicesDataTableInner({
     history.push(`/invoices/${invoice.id}/edit`);
   };
 
+  const { duplicateInvoice } = useDuplicateInvoiceAction();
+  const handleDuplicateInvoice = ({ id }: InvoiceTableRow) => {
+    duplicateInvoice(id);
+  };
+
   const handleConvertToCreditNote = ({ id }: InvoiceTableRow) => {
     history.push(`/credit-notes/new?from_invoice_id=${id}`, { invoiceId: id });
   };
@@ -96,6 +102,7 @@ function InvoicesDataTableInner({
     onDelete: handleDeleteInvoice,
     onDeliver: handleDeliverInvoice,
     onEdit: handleEditInvoice,
+    onDuplicate: handleDuplicateInvoice,
     onQuick: handleQuickPaymentReceive,
     onViewDetails: handleViewDetailInvoice,
     onPrint: handlePrintInvoice,

@@ -16,7 +16,7 @@ export function EstimateFormPage() {
   const idInteger = id ? parseInt(id, 10) : undefined;
 
   return (
-    <EstimateFormProvider estimateId={idInteger}>
+    <EstimateFormProvider key={idInteger ?? 'new'} estimateId={idInteger}>
       <AutoExchangeRateProvider>
         <EstimateFormPageContent />
       </AutoExchangeRateProvider>

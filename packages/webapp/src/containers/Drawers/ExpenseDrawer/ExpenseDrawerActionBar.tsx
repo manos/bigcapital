@@ -25,6 +25,7 @@ import {
   withDrawerActions,
   WithDrawerActionsProps,
 } from '@/containers/Drawer/withDrawerActions';
+import { useDuplicateExpenseAction } from '@/hooks/utils';
 
 interface ExpenseDrawerActionBarInnerProps
   extends WithAlertActionsProps,
@@ -42,10 +43,18 @@ function ExpenseDrawerActionBarInner({
   // Expense drawer context.
   const { expense } = useExpenseDrawerContext();
 
+  const { duplicateExpense, isDuplicating } = useDuplicateExpenseAction();
+
   // Handle the expense edit action.
   const handleEditExpense = () => {
     history.push(`/expenses/${expense?.id}/edit`);
     closeDrawer(DRAWERS.EXPENSE_DETAILS);
+  };
+
+  // Handle the expense duplicate action.
+  const handleDuplicateExpense = () => {
+    if (!expense?.id) return;
+    duplicateExpense(expense.id, () => closeDrawer(DRAWERS.EXPENSE_DETAILS));
   };
 
   // Handle the expense delete action.
@@ -62,6 +71,16 @@ function ExpenseDrawerActionBarInner({
             icon={<Icon icon="pen-18" />}
             text={<T id={'edit_expense'} />}
             onClick={handleEditExpense}
+          />
+        </Can>
+        <Can I={ExpenseAction.Create} a={AbilitySubject.Expense}>
+          <NavbarDivider />
+          <Button
+            className={Classes.MINIMAL}
+            icon={<Icon icon="content-copy" iconSize={16} />}
+            text={<T id={'duplicate'} />}
+            onClick={handleDuplicateExpense}
+            disabled={isDuplicating}
           />
         </Can>
         <Can I={ExpenseAction.Delete} a={AbilitySubject.Expense}>

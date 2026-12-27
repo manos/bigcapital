@@ -1,6 +1,7 @@
 import { Knex } from 'knex';
 import { Injectable } from '@nestjs/common';
 import { CreateSaleReceipt } from './commands/CreateSaleReceipt.service';
+import { DuplicateSaleReceipt } from './commands/DuplicateSaleReceipt.service';
 import { GetSaleReceiptState } from './queries/GetSaleReceiptState.service';
 import { SaleReceiptsPdfService } from './queries/SaleReceiptsPdf.service';
 import { CloseSaleReceipt } from './commands/CloseSaleReceipt.service';
@@ -29,6 +30,7 @@ import { ValidateBulkDeleteSaleReceiptsService } from './ValidateBulkDeleteSaleR
 export class SaleReceiptApplication {
   constructor(
     private createSaleReceiptService: CreateSaleReceipt,
+    private duplicateSaleReceiptService: DuplicateSaleReceipt,
     private editSaleReceiptService: EditSaleReceipt,
     private getSaleReceiptService: GetSaleReceipt,
     private deleteSaleReceiptService: DeleteSaleReceipt,
@@ -135,6 +137,14 @@ export class SaleReceiptApplication {
    */
   public async closeSaleReceipt(saleReceiptId: number) {
     return this.closeSaleReceiptService.closeSaleReceipt(saleReceiptId);
+  }
+
+  /**
+   * Duplicates the given sale receipt as a new draft receipt.
+   * @param {number} saleReceiptId - Sale receipt id.
+   */
+  public async duplicateSaleReceipt(saleReceiptId: number) {
+    return this.duplicateSaleReceiptService.duplicateSaleReceipt(saleReceiptId);
   }
 
   /**

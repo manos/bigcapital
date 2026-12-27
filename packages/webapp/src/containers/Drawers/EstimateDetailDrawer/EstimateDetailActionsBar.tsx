@@ -34,6 +34,7 @@ import {
   withDrawerActions,
   WithDrawerActionsProps,
 } from '@/containers/Drawer/withDrawerActions';
+import { useDuplicateEstimateAction } from '@/hooks/utils';
 
 interface EstimateDetailActionsBarInnerProps
   extends WithDialogActionsProps,
@@ -60,10 +61,18 @@ function EstimateDetailActionsBarInner({
   // History.
   const history = useHistory();
 
+  const { duplicateEstimate, isDuplicating } = useDuplicateEstimateAction();
+
   // Handle edit sale estimate.
   const handleEditEstimate = () => {
     history.push(`/estimates/${estimateId}/edit`);
     closeDrawer(DRAWERS.ESTIMATE_DETAILS);
+  };
+
+  // Handle duplicate sale estimate.
+  const handleDuplicateEstimate = () => {
+    if (!estimateId) return;
+    duplicateEstimate(estimateId, () => closeDrawer(DRAWERS.ESTIMATE_DETAILS));
   };
 
   // Handle convert to invoice.
@@ -105,6 +114,16 @@ function EstimateDetailActionsBarInner({
             icon={<Icon icon="pen-18" />}
             text={<T id={'edit_estimate'} />}
             onClick={handleEditEstimate}
+          />
+          <NavbarDivider />
+        </Can>
+        <Can I={SaleEstimateAction.Create} a={AbilitySubject.Estimate}>
+          <Button
+            className={Classes.MINIMAL}
+            icon={<Icon icon="content-copy" iconSize={16} />}
+            text={<T id={'duplicate'} />}
+            onClick={handleDuplicateEstimate}
+            disabled={isDuplicating}
           />
           <NavbarDivider />
         </Can>

@@ -10,7 +10,7 @@ export function BillFormPage() {
   const billId = id ? parseInt(id, 10) : undefined;
 
   return (
-    <BillFormProvider billId={billId}>
+    <BillFormProvider key={billId ?? 'new'} billId={billId}>
       <BillForm />
     </BillFormProvider>
   );

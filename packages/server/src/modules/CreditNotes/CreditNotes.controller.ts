@@ -14,6 +14,7 @@ import {
   Get,
   Headers,
   Param,
+  ParseIntPipe,
   Post,
   Put,
   Query,
@@ -224,6 +225,29 @@ export class CreditNotesController {
   @ApiResponse({ status: 404, description: 'Credit note not found' })
   openCreditNote(@Param('id') creditNoteId: number) {
     return this.creditNoteApplication.openCreditNote(creditNoteId);
+  }
+
+  @Post(':id/duplicate')
+  @RequirePermission(CreditNoteAction.Create, AbilitySubject.CreditNote)
+  @ApiOperation({
+    summary: 'Duplicate the given credit note.',
+    description:
+      'Creates a draft copy of the credit note with the same customer, line items, note, terms and conditions, discount and adjustment, dated today and numbered with the next unused credit note number. Refunds, applied invoices and attachments are not copied.',
+  })
+  @ApiResponse({
+    status: 201,
+    description: 'The credit note has been successfully duplicated.',
+    schema: { $ref: getSchemaPath(CreditNoteResponseDto) },
+  })
+  @ApiResponse({ status: 404, description: 'Credit note not found.' })
+  @ApiParam({
+    name: 'id',
+    required: true,
+    type: Number,
+    description: 'Credit note ID',
+  })
+  duplicateCreditNote(@Param('id', ParseIntPipe) creditNoteId: number) {
+    return this.creditNoteApplication.duplicateCreditNote(creditNoteId);
   }
 
   @Post('validate-bulk-delete')

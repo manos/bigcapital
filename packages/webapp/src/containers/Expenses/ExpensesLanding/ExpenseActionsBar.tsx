@@ -5,10 +5,13 @@ import {
   NavbarDivider,
   Intent,
   Alignment,
+  Position,
+  Tooltip,
 } from '@blueprintjs/core';
 import * as FF from 'fp-ts/function';
 import { isEmpty } from 'lodash';
 import React from 'react';
+import intl from 'react-intl-universal';
 import { useHistory } from 'react-router-dom';
 import { useExpensesListContext } from './ExpensesListProvider';
 import { useBulkDeleteExpensesDialog } from './hooks/use-bulk-delete-expenses-dialog';
@@ -36,6 +39,7 @@ import { withDialogActions } from '@/containers/Dialog/withDialogActions';
 import { useSaveSettings } from '@/hooks/query';
 import { useRefreshExpenses } from '@/hooks/query/expenses';
 import { useDownloadExportPdf } from '@/hooks/query/FinancialReports/use-export-pdf';
+import { useDuplicateExpenseAction } from '@/hooks/utils';
 
 interface ExpensesActionsBarInnerProps
   extends Pick<WithExpensesActionsProps, 'setExpensesTableState'>,
@@ -88,6 +92,14 @@ function ExpensesActionsBar({
     openBulkDeleteDialog(expensesSelectedRows);
   };
 
+  const { duplicateExpense, isDuplicating } = useDuplicateExpenseAction();
+  const isSingleSelection = expensesSelectedRows.length === 1;
+  const handleDuplicate = () => {
+    if (isSingleSelection) {
+      duplicateExpense(expensesSelectedRows[0]);
+    }
+  };
+
   // Handles the tab chaning.
   const handleTabChange = (view: { slug?: string | null } | null) => {
     setExpensesTableState({
@@ -121,6 +133,21 @@ function ExpensesActionsBar({
     return (
       <DashboardActionsBar>
         <NavbarGroup>
+          <Can I={ExpenseAction.Create} a={AbilitySubject.Expense}>
+            <Tooltip
+              content={intl.get('select_a_single_expense_to_duplicate')}
+              disabled={isSingleSelection}
+              position={Position.BOTTOM}
+            >
+              <Button
+                className={Classes.MINIMAL}
+                icon={<Icon icon="content-copy" iconSize={16} />}
+                text={<T id={'duplicate'} />}
+                onClick={handleDuplicate}
+                disabled={!isSingleSelection || isDuplicating}
+              />
+            </Tooltip>
+          </Can>
           <Button
             className={Classes.MINIMAL}
             icon={<Icon icon="trash-16" iconSize={16} />}

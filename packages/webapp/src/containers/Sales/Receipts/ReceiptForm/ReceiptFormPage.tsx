@@ -17,7 +17,7 @@ export function ReceiptFormPage() {
   const receiptId = id ? parseInt(id, 10) : undefined;
 
   return (
-    <ReceiptFormProvider receiptId={receiptId}>
+    <ReceiptFormProvider key={receiptId ?? 'new'} receiptId={receiptId}>
       <AutoExchangeRateProvider>
         <ReceiptFormPageContent />
       </AutoExchangeRateProvider>

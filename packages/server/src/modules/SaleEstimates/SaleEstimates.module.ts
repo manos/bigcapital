@@ -8,6 +8,7 @@ import { ApproveSaleEstimateService } from './commands/ApproveSaleEstimate.servi
 import { ConvertSaleEstimate } from './commands/ConvetSaleEstimate.service';
 import { CreateSaleEstimate } from './commands/CreateSaleEstimate.service';
 import { DeliverSaleEstimateService } from './commands/DeliverSaleEstimate.service';
+import { DuplicateSaleEstimate } from './commands/DuplicateSaleEstimate.service';
 import { EditSaleEstimate } from './commands/EditSaleEstimate.service';
 import { RejectSaleEstimateService } from './commands/RejectSaleEstimate.service';
 import { SaleEstimateValidators } from './commands/SaleEstimateValidators.service';
@@ -75,6 +76,7 @@ import { SendSaleEstimateMailProcess } from './processes/SendSaleEstimateMail.pr
     BrandingTemplateDTOTransformer,
     SaleEstimateIncrement,
     CreateSaleEstimate,
+    DuplicateSaleEstimate,
     ConvertSaleEstimate,
     EditSaleEstimate,
     DeleteSaleEstimate,

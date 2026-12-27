@@ -1,6 +1,7 @@
 import type { Knex } from 'knex';
 import { Injectable } from '@nestjs/common';
 import { CreateExpense } from './commands/CreateExpense.service';
+import { DuplicateExpense } from './commands/DuplicateExpense.service';
 import { EditExpense } from './commands/EditExpense.service';
 import { DeleteExpense } from './commands/DeleteExpense.service';
 import { PublishExpense } from './commands/PublishExpense.service';
@@ -15,6 +16,7 @@ import { ValidateBulkDeleteExpensesService } from './ValidateBulkDeleteExpenses.
 export class ExpensesApplication {
   constructor(
     private readonly createExpenseService: CreateExpense,
+    private readonly duplicateExpenseService: DuplicateExpense,
     private readonly editExpenseService: EditExpense,
     private readonly deleteExpenseService: DeleteExpense,
     private readonly publishExpenseService: PublishExpense,
@@ -83,6 +85,14 @@ export class ExpensesApplication {
    */
   public publishExpense(expenseId: number) {
     return this.publishExpenseService.publishExpense(expenseId);
+  }
+
+  /**
+   * Duplicates the given expense as a new draft expense.
+   * @param {number} expenseId - Expense id.
+   */
+  public duplicateExpense(expenseId: number) {
+    return this.duplicateExpenseService.duplicateExpense(expenseId);
   }
 
   /**

@@ -7,6 +7,8 @@ import {
   MenuDivider,
   MenuItem,
   Alignment,
+  Position,
+  Tooltip,
 } from '@blueprintjs/core';
 import * as FF from 'fp-ts/function';
 import { isEmpty } from 'lodash';
@@ -46,6 +48,7 @@ import { useSaveSettings } from '@/hooks/query';
 import { useRefreshEstimates } from '@/hooks/query/estimates';
 import { useDownloadExportPdf } from '@/hooks/query/FinancialReports/use-export-pdf';
 import { useAbilityContext } from '@/hooks/utils/useAbilityContext';
+import { useDuplicateEstimateAction } from '@/hooks/utils';
 
 interface EstimateActionsBarProps
   extends Pick<WithEstimatesProps, 'estimatesSelectedRows'>,
@@ -119,10 +122,33 @@ function EstimateActionsBar({
     openBulkDeleteDialog(estimatesSelectedRows);
   };
 
+  const { duplicateEstimate, isDuplicating } = useDuplicateEstimateAction();
+  const isSingleSelection = estimatesSelectedRows.length === 1;
+  const handleDuplicate = () => {
+    if (isSingleSelection) {
+      duplicateEstimate(estimatesSelectedRows[0]);
+    }
+  };
+
   if (!isEmpty(estimatesSelectedRows)) {
     return (
       <DashboardActionsBar>
         <NavbarGroup>
+          <Can I={SaleEstimateAction.Create} a={AbilitySubject.Estimate}>
+            <Tooltip
+              content={intl.get('select_a_single_estimate_to_duplicate')}
+              disabled={isSingleSelection}
+              position={Position.BOTTOM}
+            >
+              <Button
+                className={Classes.MINIMAL}
+                icon={<Icon icon="content-copy" iconSize={16} />}
+                text={<T id={'duplicate'} />}
+                onClick={handleDuplicate}
+                disabled={!isSingleSelection || isDuplicating}
+              />
+            </Tooltip>
+          </Can>
           <Button
             className={Classes.MINIMAL}
             icon={<Icon icon="trash-16" iconSize={16} />}

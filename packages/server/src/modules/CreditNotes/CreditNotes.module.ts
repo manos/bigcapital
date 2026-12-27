@@ -3,6 +3,7 @@ import { BullBoardModule } from '@bull-board/nestjs';
 import { BullMQAdapter } from '@bull-board/api/bullMQAdapter';
 import { BullModule } from '@nestjs/bullmq';
 import { CreateCreditNoteService } from './commands/CreateCreditNote.service';
+import { DuplicateCreditNote } from './commands/DuplicateCreditNote.service';
 import { CommandCreditNoteDTOTransform } from './commands/CommandCreditNoteDTOTransform.service';
 import { EditCreditNoteService } from './commands/EditCreditNote.service';
 import { OpenCreditNoteService } from './commands/OpenCreditNote.service';
@@ -74,6 +75,7 @@ import { SendCreditNoteMailQueue } from './types/CreditNotes.types';
   ],
   providers: [
     CreateCreditNoteService,
+    DuplicateCreditNote,
     GetCreditNoteService,
     CommandCreditNoteDTOTransform,
     EditCreditNoteService,

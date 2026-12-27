@@ -16,6 +16,7 @@ import { isSmallTableSize, TABLES } from '@/constants/tables';
 import { withAlertActions } from '@/containers/Alert/withAlertActions';
 import { withDashboardActions } from '@/containers/Dashboard/withDashboardActions';
 import { withDrawerActions } from '@/containers/Drawer/withDrawerActions';
+import { useDuplicateExpenseAction } from '@/hooks/utils';
 
 const Table = createDashboardListTable({
   tableName: TABLES.EXPENSES,
@@ -74,6 +75,11 @@ function ExpensesDataTable({
     history.push(`/expenses/${id}/edit`);
   };
 
+  const { duplicateExpense } = useDuplicateExpenseAction();
+  const handleDuplicateExpense = ({ id }: ExpenseTableRow) => {
+    duplicateExpense(id);
+  };
+
   // Handle the expense delete action.
   const handleDeleteExpense = (expense: ExpenseTableRow) => {
     openAlert('expense-delete', { expenseId: expense.id });
@@ -107,6 +113,7 @@ function ExpensesDataTable({
         onPublish: handlePublishExpense,
         onDelete: handleDeleteExpense,
         onEdit: handleEditExpense,
+        onDuplicate: handleDuplicateExpense,
         onViewDetails: handleViewDetailExpense,
       }}
     />

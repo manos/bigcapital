@@ -4,6 +4,7 @@ import { BullMQAdapter } from '@bull-board/api/bullMQAdapter';
 import { BullModule } from '@nestjs/bullmq';
 import { SaleReceiptApplication } from './SaleReceiptApplication.service';
 import { CreateSaleReceipt } from './commands/CreateSaleReceipt.service';
+import { DuplicateSaleReceipt } from './commands/DuplicateSaleReceipt.service';
 import { EditSaleReceipt } from './commands/EditSaleReceipt.service';
 import { GetSaleReceipt } from './queries/GetSaleReceipt.service';
 import { DeleteSaleReceipt } from './commands/DeleteSaleReceipt.service';
@@ -83,6 +84,7 @@ import { ValidateBulkDeleteSaleReceiptsService } from './ValidateBulkDeleteSaleR
     SaleReceiptApplication,
     SaleReceiptSmsNotification,
     CreateSaleReceipt,
+    DuplicateSaleReceipt,
     EditSaleReceipt,
     GetSaleReceipt,
     DeleteSaleReceipt,

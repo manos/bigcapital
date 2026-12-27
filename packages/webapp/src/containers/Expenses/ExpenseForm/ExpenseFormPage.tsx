@@ -11,7 +11,7 @@ export function ExpenseFormPage() {
   const expenseId = parseInt(id, 10);
 
   return (
-    <ExpenseFormPageProvider expenseId={expenseId}>
+    <ExpenseFormPageProvider key={id ?? 'new'} expenseId={expenseId}>
       <ExpenseForm />
     </ExpenseFormPageProvider>
   );

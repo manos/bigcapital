@@ -7,6 +7,8 @@ import {
   MenuDivider,
   MenuItem,
   Alignment,
+  Position,
+  Tooltip,
 } from '@blueprintjs/core';
 import * as FF from 'fp-ts/function';
 import { isEmpty } from 'lodash';
@@ -46,6 +48,7 @@ import { useSaveSettings } from '@/hooks/query';
 import { useDownloadExportPdf } from '@/hooks/query/FinancialReports/use-export-pdf';
 import { useRefreshInvoices } from '@/hooks/query/invoices';
 import { useAbilityContext } from '@/hooks/utils/useAbilityContext';
+import { useDuplicateInvoiceAction } from '@/hooks/utils';
 
 interface InvoiceActionsBarProps
   extends Pick<WithInvoicesProps, 'invoicesSelectedRows'>,
@@ -124,10 +127,33 @@ function InvoiceActionsBar({
     openBulkDeleteDialog(invoicesSelectedRows);
   };
 
+  const { duplicateInvoice, isDuplicating } = useDuplicateInvoiceAction();
+  const isSingleSelection = invoicesSelectedRows.length === 1;
+  const handleDuplicate = () => {
+    if (isSingleSelection) {
+      duplicateInvoice(invoicesSelectedRows[0]);
+    }
+  };
+
   if (!isEmpty(invoicesSelectedRows)) {
     return (
       <DashboardActionsBar>
         <NavbarGroup>
+          <Can I={SaleInvoiceAction.Create} a={AbilitySubject.Invoice}>
+            <Tooltip
+              content={intl.get('select_a_single_invoice_to_duplicate')}
+              disabled={isSingleSelection}
+              position={Position.BOTTOM}
+            >
+              <Button
+                className={Classes.MINIMAL}
+                icon={<Icon icon="content-copy" iconSize={16} />}
+                text={<T id={'duplicate'} />}
+                onClick={handleDuplicate}
+                disabled={!isSingleSelection || isDuplicating}
+              />
+            </Tooltip>
+          </Can>
           <Button
             className={Classes.MINIMAL}
             icon={<Icon icon="trash-16" iconSize={16} />}

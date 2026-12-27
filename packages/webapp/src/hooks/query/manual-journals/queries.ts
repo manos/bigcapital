@@ -1,4 +1,5 @@
 import {
+  rawRequest,
   fetchManualJournals,
   fetchManualJournal,
   createManualJournal,
@@ -152,6 +153,26 @@ export function usePublishJournal(
       queryClient.invalidateQueries({
         queryKey: manualJournalsKeys.detail(id),
       });
+      commonInvalidateQueries(queryClient);
+    },
+  });
+}
+
+export function useDuplicateJournal(
+  props?: UseMutationOptions<{ id: number }, Error, number>,
+) {
+  const queryClient = useQueryClient();
+  const fetcher = useApiFetcher({ enableCamelCaseTransform: true });
+
+  return useMutation({
+    ...props,
+    mutationFn: (journalId: number) =>
+      rawRequest<{ id: number }>(
+        fetcher,
+        'POST',
+        `/api/manual-journals/${journalId}/duplicate`,
+      ),
+    onSuccess: () => {
       commonInvalidateQueries(queryClient);
     },
   });

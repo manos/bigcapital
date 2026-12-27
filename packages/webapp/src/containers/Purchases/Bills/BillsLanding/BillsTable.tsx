@@ -17,6 +17,7 @@ import { isSmallTableSize, TABLES } from '@/constants/tables';
 import { withAlertActions } from '@/containers/Alert/withAlertActions';
 import { withDialogActions } from '@/containers/Dialog/withDialogActions';
 import { withDrawerActions } from '@/containers/Drawer/withDrawerActions';
+import { useDuplicateBillAction } from '@/hooks/utils';
 
 const Table = createDashboardListTable({
   tableName: TABLES.BILLS,
@@ -55,6 +56,11 @@ function BillsDataTable({
 
   const handleEditBill = (bill: BillTableRow) => {
     history.push(`/bills/${bill.id}/edit`);
+  };
+
+  const { duplicateBill } = useDuplicateBillAction();
+  const handleDuplicateBill = ({ id }: BillTableRow) => {
+    duplicateBill(id);
   };
 
   const handleConvertToVendorCredit = ({ id }: BillTableRow) => {
@@ -100,6 +106,7 @@ function BillsDataTable({
       actions={{
         onDelete: handleDeleteBill,
         onEdit: handleEditBill,
+        onDuplicate: handleDuplicateBill,
         onOpen: handleOpenBill,
         onQuick: handleQuickPaymentMade,
         onAllocateLandedCost: handleAllocateLandedCost,

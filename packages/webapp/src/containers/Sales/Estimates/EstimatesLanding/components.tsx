@@ -23,6 +23,7 @@ export type EstimateTableRow = NonNullable<
 
 interface EstimateActionsPayload {
   onEdit: (estimate: EstimateTableRow) => void;
+  onDuplicate: (estimate: EstimateTableRow) => void;
   onDeliver: (estimate: EstimateTableRow) => void;
   onReject: (estimate: EstimateTableRow) => void;
   onApprove: (estimate: EstimateTableRow) => void;
@@ -66,6 +67,7 @@ export function ActionsMenu({
   row: { original },
   payload: {
     onEdit,
+    onDuplicate,
     onDeliver,
     onReject,
     onApprove,
@@ -90,6 +92,15 @@ export function ActionsMenu({
           text={intl.get('edit_estimate')}
           onClick={safeCallback(onEdit, original)}
         />
+      </Can>
+      <Can I={SaleEstimateAction.Create} a={AbilitySubject.Estimate}>
+        <MenuItem
+          icon={<Icon icon="content-copy" iconSize={16} />}
+          text={intl.get('duplicate')}
+          onClick={safeCallback(onDuplicate, original)}
+        />
+      </Can>
+      <Can I={SaleEstimateAction.Edit} a={AbilitySubject.Estimate}>
         <If condition={!original.isConvertedToInvoice}>
           <MenuItem
             icon={<Icon icon="convert_to" />}

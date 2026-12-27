@@ -19,6 +19,7 @@ import { withAlertActions } from '@/containers/Alert/withAlertActions';
 import { withDashboardActions } from '@/containers/Dashboard/withDashboardActions';
 import { withDialogActions } from '@/containers/Dialog/withDialogActions';
 import { withDrawerActions } from '@/containers/Drawer/withDrawerActions';
+import { useDuplicateCreditNoteAction } from '@/hooks/utils';
 
 const Table = createDashboardListTable({
   tableName: TABLES.CREDIT_NOTES,
@@ -71,6 +72,11 @@ function CreditNotesDataTableInner({
     history.push(`/credit-notes/${creditNote.id}/edit`);
   };
 
+  const { duplicateCreditNote } = useDuplicateCreditNoteAction();
+  const handleDuplicateCreditNote = ({ id }: CreditNoteTableRow) => {
+    duplicateCreditNote(id);
+  };
+
   const handleRefundCreditNote = ({ id }: CreditNoteTableRow) => {
     openDialog('refund-credit-note', { creditNoteId: id });
   };
@@ -95,6 +101,7 @@ function CreditNotesDataTableInner({
     onViewDetails: handleViewDetailCreditNote,
     onDelete: handleDeleteCreditNote,
     onEdit: handleEditCreditNote,
+    onDuplicate: handleDuplicateCreditNote,
     onRefund: handleRefundCreditNote,
     onOpen: handleOpenCreditNote,
     onReconcile: handleReconcileCreditNote,

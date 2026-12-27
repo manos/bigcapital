@@ -1,4 +1,5 @@
 import { CreateBill } from './commands/CreateBill.service';
+import { DuplicateBill } from './commands/DuplicateBill.service';
 import { EditBillService } from './commands/EditBill.service';
 import { GetBill } from './queries/GetBill';
 import { DeleteBill } from './commands/DeleteBill.service';
@@ -19,6 +20,7 @@ import { ValidateBulkDeleteBillsService } from './ValidateBulkDeleteBills.servic
 export class BillsApplication {
   constructor(
     private createBillService: CreateBill,
+    private duplicateBillService: DuplicateBill,
     private editBillService: EditBillService,
     private getBillService: GetBill,
     private deleteBillService: DeleteBill,
@@ -101,6 +103,14 @@ export class BillsApplication {
    */
   public openBill(billId: number): Promise<void> {
     return this.openBillService.openBill(billId);
+  }
+
+  /**
+   * Duplicates the given bill as a new draft bill.
+   * @param {number} billId
+   */
+  public duplicateBill(billId: number) {
+    return this.duplicateBillService.duplicateBill(billId);
   }
 
   /**

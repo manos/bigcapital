@@ -25,6 +25,7 @@ export type ReceiptTableRow = NonNullable<
 
 interface ReceiptActionsPayload {
   onEdit: (receipt: ReceiptTableRow) => void;
+  onDuplicate: (receipt: ReceiptTableRow) => void;
   onDelete: (receipt: ReceiptTableRow) => void;
   onClose: (receipt: ReceiptTableRow) => void;
   onSendMail: (receipt: ReceiptTableRow) => void;
@@ -42,7 +43,15 @@ interface ActionsMenuProps {
  * @returns {React.JSX}
  */
 export function ActionsMenu({
-  payload: { onEdit, onDelete, onClose, onSendMail, onViewDetails, onPrint },
+  payload: {
+    onEdit,
+    onDuplicate,
+    onDelete,
+    onClose,
+    onSendMail,
+    onViewDetails,
+    onPrint,
+  },
   row: { original: receipt },
 }: ActionsMenuProps) {
   return (
@@ -59,7 +68,15 @@ export function ActionsMenu({
           text={intl.get('edit_receipt')}
           onClick={safeCallback(onEdit, receipt)}
         />
-
+      </Can>
+      <Can I={SaleReceiptAction.Create} a={AbilitySubject.Receipt}>
+        <MenuItem
+          icon={<Icon icon="content-copy" iconSize={16} />}
+          text={intl.get('duplicate')}
+          onClick={safeCallback(onDuplicate, receipt)}
+        />
+      </Can>
+      <Can I={SaleReceiptAction.Edit} a={AbilitySubject.Receipt}>
         <If condition={!receipt.isClosed}>
           <MenuItem
             icon={<Icon icon={'check'} iconSize={18} />}

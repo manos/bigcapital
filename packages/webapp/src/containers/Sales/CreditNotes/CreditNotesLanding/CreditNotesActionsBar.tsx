@@ -7,6 +7,8 @@ import {
   Intent,
   MenuDivider,
   MenuItem,
+  Position,
+  Tooltip,
 } from '@blueprintjs/core';
 import * as FF from 'fp-ts/function';
 import { isEmpty } from 'lodash';
@@ -44,6 +46,7 @@ import { withDrawerActions } from '@/containers/Drawer/withDrawerActions';
 import { useSaveSettings } from '@/hooks/query';
 import { useDownloadExportPdf } from '@/hooks/query/FinancialReports/use-export-pdf';
 import { useAbilityContext } from '@/hooks/utils/useAbilityContext';
+import { useDuplicateCreditNoteAction } from '@/hooks/utils';
 
 interface CreditNotesActionsBarProps
   extends Pick<WithCreditNotesProps, 'creditNotesSelectedRows'>,
@@ -120,6 +123,14 @@ function CreditNotesActionsBarInner({
   const { openBulkDeleteDialog, isValidatingBulkDeleteCreditNotes } =
     useBulkDeleteCreditNotesDialog();
 
+  const { duplicateCreditNote, isDuplicating } = useDuplicateCreditNoteAction();
+  const isSingleSelection = (creditNotesSelectedRows ?? []).length === 1;
+  const handleDuplicate = () => {
+    if (isSingleSelection && creditNotesSelectedRows) {
+      duplicateCreditNote(creditNotesSelectedRows[0]);
+    }
+  };
+
   if (!isEmpty(creditNotesSelectedRows)) {
     const handleBulkDelete = () => {
       openBulkDeleteDialog(creditNotesSelectedRows);
@@ -127,6 +138,21 @@ function CreditNotesActionsBarInner({
     return (
       <DashboardActionsBar>
         <NavbarGroup>
+          <Can I={CreditNoteAction.Create} a={AbilitySubject.CreditNote}>
+            <Tooltip
+              content={intl.get('select_a_single_credit_note_to_duplicate')}
+              disabled={isSingleSelection}
+              position={Position.BOTTOM}
+            >
+              <Button
+                className={Classes.MINIMAL}
+                icon={<Icon icon="content-copy" iconSize={16} />}
+                text={<T id={'duplicate'} />}
+                onClick={handleDuplicate}
+                disabled={!isSingleSelection || isDuplicating}
+              />
+            </Tooltip>
+          </Can>
           <Button
             className={Classes.MINIMAL}
             icon={<Icon icon="trash-16" iconSize={16} />}
