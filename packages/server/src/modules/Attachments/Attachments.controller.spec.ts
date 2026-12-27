@@ -1,6 +1,7 @@
 import { BadRequestException, ForbiddenException } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 import { Ability } from '@casl/ability';
+import { PassThrough, Readable } from 'node:stream';
 import type { Response } from 'express';
 import { ValidationPipe } from '@/common/pipes/ClassValidation.pipe';
 import { PermissionGuard } from '@/modules/Roles/Permission.guard';
@@ -87,13 +88,28 @@ it('validates document page numbers and sizes', async () => {
 it('returns a binary preview for a tenant-prefixed key', async () => {
   const bytes = Buffer.from([0x89, 0x50, 0x4e, 0x47]);
   const get = jest.fn().mockResolvedValue({
-    Body: { transformToByteArray: jest.fn().mockResolvedValue(bytes) },
-    ContentType: 'image/png',
+    stream: Readable.from([bytes]),
+    contentType: 'image/png',
+    contentLength: bytes.length,
   });
-  const controller = new AttachmentsController({ get } as never, null, null);
-  const response = { attachment: jest.fn(), set: jest.fn(), send: jest.fn() };
+  const controller = new AttachmentsController({ get } as never);
+  const responseStream = new PassThrough();
+  const chunks: Buffer[] = [];
+  responseStream.on('data', (chunk) => chunks.push(chunk));
+  const response = Object.assign(responseStream, {
+    attachment: jest.fn(),
+    set: jest.fn(),
+    status: jest.fn().mockReturnThis(),
+  });
 
-  await controller.getAttachment(response as unknown as Response, 'tenant/key');
+  await new Promise<void>((resolve, reject) => {
+    responseStream.on('finish', resolve);
+    responseStream.on('error', reject);
+    controller
+      .getAttachment(response as unknown as Response, 'tenant/key')
+      .catch(reject);
+  });
+
   expect(get).toHaveBeenCalledWith('tenant/key');
   expect(response.attachment).toHaveBeenCalledWith('tenant/key.png');
   expect(response.set).toHaveBeenCalledWith(
@@ -101,5 +117,9 @@ it('returns a binary preview for a tenant-prefixed key', async () => {
     'nosniff',
   );
   expect(response.set).toHaveBeenCalledWith('Content-Type', 'image/png');
-  expect(response.send).toHaveBeenCalledWith(bytes);
+  expect(response.set).toHaveBeenCalledWith(
+    'Content-Length',
+    String(bytes.length),
+  );
+  expect(Buffer.concat(chunks)).toEqual(bytes);
 });

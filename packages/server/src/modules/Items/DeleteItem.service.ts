@@ -11,7 +11,10 @@ import { ItemImage } from './models/ItemImage';
 import { ERRORS } from './Items.constants';
 import { UnitOfWork } from '../Tenancy/TenancyDB/UnitOfWork.service';
 import { TenantModelProxy } from '../System/models/TenantBaseModel';
-import { S3StorageService } from '../S3/S3Storage.service';
+import {
+  STORAGE_PROVIDER,
+  type StorageProvider,
+} from '../Storage/Storage.module';
 
 @Injectable()
 export class DeleteItemService {
@@ -19,12 +22,15 @@ export class DeleteItemService {
    * Constructor for the class.
    * @param {EventEmitter2} eventEmitter - Event emitter for publishing item deletion events.
    * @param {UnitOfWork} uow - Unit of Work for tenant database transactions.
+   * @param {StorageProvider} storageProvider - Storage provider for item image cleanup.
    * @param {typeof Item} itemModel - The Item model class for database operations.
    */
   constructor(
     private readonly eventEmitter: EventEmitter2,
     private readonly uow: UnitOfWork,
-    private readonly s3StorageService: S3StorageService,
+
+    @Inject(STORAGE_PROVIDER)
+    private readonly storageProvider: StorageProvider,
 
     @Inject(Item.name)
     private readonly itemModel: TenantModelProxy<typeof Item>,
@@ -78,8 +84,8 @@ export class DeleteItemService {
       } as IItemEventDeletedPayload);
     }, trx);
 
-    // Remove the item image objects from S3, best-effort.
-    await this.s3StorageService.deleteObjects(
+    // Remove the item image objects from storage, best-effort.
+    await this.storageProvider.deleteObjects(
       itemImages.flatMap((image) => [image.key, image.thumbnailKey]),
     );
   }

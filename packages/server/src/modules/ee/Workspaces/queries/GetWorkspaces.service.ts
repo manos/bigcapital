@@ -1,13 +1,13 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { GetObjectCommand, S3Client } from '@aws-sdk/client-s3';
-import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
-import { ConfigService } from '@nestjs/config';
 import { UserTenant } from '@/modules/System/models/UserTenant.model';
 import { SystemUser } from '@/modules/System/models/SystemUser';
 import { WorkspaceDto } from '../dtos/WorkspaceResponse.dto';
 import { WorkspaceTransformer } from '../transformers/WorkspaceTransformer';
 import { TransformerInjectable } from '@/modules/Transformer/TransformerInjectable.service';
-import { S3_CLIENT } from '@/modules/S3/S3.module';
+import {
+  STORAGE_PROVIDER,
+  type StorageProvider,
+} from '@/modules/Storage/Storage.module';
 import { WorkspacesFinancialsService } from './WorkspacesFinancials.service';
 import { OrgFinancialTotalsMap } from '@/modules/Analytics/Analytics.constants';
 
@@ -22,24 +22,20 @@ export class GetWorkspacesService {
 
     private readonly transformer: TransformerInjectable,
 
-    @Inject(S3_CLIENT)
-    private readonly s3Client: S3Client,
-
-    private readonly configService: ConfigService,
+    @Inject(STORAGE_PROVIDER)
+    private readonly storageProvider: StorageProvider,
 
     private readonly workspacesFinancials: WorkspacesFinancialsService,
   ) {}
 
   /**
-   * Generates a presigned URL for the given S3 key.
+   * Generates a presigned URL for the given storage key.
    */
   private async getPresignedUrl(key: string): Promise<string> {
-    const config = this.configService.get('s3');
-    const command = new GetObjectCommand({
-      Bucket: config.bucket,
-      Key: key,
+    return this.storageProvider.getPresignedUrl(key, {
+      expiresIn: 300,
+      inline: true,
     });
-    return getSignedUrl(this.s3Client, command, { expiresIn: 300 });
   }
 
   /**

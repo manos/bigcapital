@@ -9,7 +9,10 @@ import type {
 import { UnitOfWork } from '../Tenancy/TenancyDB/UnitOfWork.service';
 import { runAfterTransaction } from '../Tenancy/TenancyDB/TransactionsHooks';
 import { TenantModelProxy } from '../System/models/TenantBaseModel';
-import { S3StorageService } from '../S3/S3Storage.service';
+import {
+  STORAGE_PROVIDER,
+  type StorageProvider,
+} from '../Storage/Storage.module';
 import { Item } from './models/Item';
 import { ItemImage } from './models/ItemImage';
 import { LinkItemImagesService } from './LinkItemImages.service';
@@ -22,7 +25,9 @@ export class DeleteItemImageService {
   constructor(
     private readonly eventEmitter: EventEmitter2,
     private readonly uow: UnitOfWork,
-    private readonly uploader: S3StorageService,
+
+    @Inject(STORAGE_PROVIDER)
+    private readonly storageProvider: StorageProvider,
     private readonly imageLinks: LinkItemImagesService,
 
     @Inject(Item.name)
@@ -89,10 +94,10 @@ export class DeleteItemImageService {
       runAfterTransaction(
         trx,
         /** Keep the objects if another subscriber rolls back the enclosing transaction. */
-        () => this.uploader.deleteObjects(deletedKeys),
+        () => this.storageProvider.deleteObjects(deletedKeys),
       );
       return;
     }
-    await this.uploader.deleteObjects(deletedKeys);
+    await this.storageProvider.deleteObjects(deletedKeys);
   }
 }

@@ -33,7 +33,7 @@ it('lists uploaded documents with or without linked records', async () => {
   const documents = jest
     .fn()
     .mockReturnValue({ query: jest.fn().mockReturnValue(query) });
-  const service = new GetAttachment(null, null, documents);
+  const service = new GetAttachment(null, documents);
 
   await expect(
     service.getAttachments({ page: 2, pageSize: 2 }),

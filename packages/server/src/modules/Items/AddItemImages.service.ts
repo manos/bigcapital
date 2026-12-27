@@ -10,7 +10,10 @@ import type {
 } from '@/interfaces/Item';
 import { UnitOfWork } from '../Tenancy/TenancyDB/UnitOfWork.service';
 import { TenantModelProxy } from '../System/models/TenantBaseModel';
-import { S3StorageService } from '../S3/S3Storage.service';
+import {
+  STORAGE_PROVIDER,
+  type StorageProvider,
+} from '../Storage/Storage.module';
 import { Item } from './models/Item';
 import { ItemImage, ItemImageType } from './models/ItemImage';
 import { ItemImageProcessor } from './ItemImageProcessor';
@@ -36,7 +39,8 @@ export class AddItemImagesService {
     private readonly eventEmitter: EventEmitter2,
     private readonly uow: UnitOfWork,
     private readonly clsService: ClsService,
-    private readonly uploader: S3StorageService,
+    @Inject(STORAGE_PROVIDER)
+    private readonly storageProvider: StorageProvider,
     private readonly processor: ItemImageProcessor,
     private readonly imageLinks: LinkItemImagesService,
 
@@ -125,18 +129,18 @@ export class AddItemImagesService {
     const thumbnailKey = `${baseKey}-thumb.jpg`;
 
     try {
-      await this.uploader.uploadObject({
+      await this.storageProvider.uploadObject({
         key,
         body: file.buffer,
         contentType: processed.mimeType,
       });
-      await this.uploader.uploadObject({
+      await this.storageProvider.uploadObject({
         key: thumbnailKey,
         body: processed.thumbnail,
         contentType: 'image/jpeg',
       });
     } catch {
-      await this.uploader.deleteObjects([key, thumbnailKey]);
+      await this.storageProvider.deleteObjects([key, thumbnailKey]);
       throw new ServiceError(
         ERRORS.ITEM_IMAGE_UPLOAD_FAILED,
         'The item image could not be uploaded.',
@@ -237,7 +241,7 @@ export class AddItemImagesService {
         },
       );
     } catch (error) {
-      await this.uploader.deleteObjects(
+      await this.storageProvider.deleteObjects(
         uploadedObjects.flatMap(
           /** Collect both keys for rollback cleanup. */
           (object) => [object.key, object.thumbnailKey],
@@ -253,7 +257,7 @@ export class AddItemImagesService {
    * @returns {Promise<Array<ItemImage & { imageUri: string | null; thumbnailUri: string | null }>>}
    */
   public async withPresignedUrls(images: ItemImage[]) {
-    const urls = await this.uploader.getPresignedUrls(
+    const urls = await this.storageProvider.getPresignedUrls(
       images.flatMap((image) => [image.key, image.thumbnailKey]),
     );
     return images.map((image) => ({

@@ -8,14 +8,19 @@ import { ItemTransformer } from './Item.transformer';
 import { TenantModelProxy } from '../System/models/TenantBaseModel';
 import { ISortOrder } from '../DynamicListing/DynamicFilter/DynamicFilter.types';
 import { GetItemsQueryDto } from './dtos/GetItemsQuery.dto';
-import { S3StorageService } from '../S3/S3Storage.service';
+import {
+  STORAGE_PROVIDER,
+  type StorageProvider,
+} from '../Storage/Storage.module';
 
 @Injectable()
 export class GetItemsService {
   constructor(
     private readonly dynamicListService: DynamicListService,
     private readonly transformer: TransformerInjectable,
-    private readonly s3StorageService: S3StorageService,
+
+    @Inject(STORAGE_PROVIDER)
+    private readonly storageProvider: StorageProvider,
 
     @Inject(Item.name)
     private readonly itemModel: TenantModelProxy<typeof Item>,
@@ -67,7 +72,7 @@ export class GetItemsService {
       .pagination(filter.page - 1, filter.pageSize);
 
     // Retrieves the transformed items.
-    const imageUrls = await this.s3StorageService.getPresignedUrls(
+    const imageUrls = await this.storageProvider.getPresignedUrls(
       items.map((item) => item.pictureUri),
     );
     const data = await this.transformer.transform(

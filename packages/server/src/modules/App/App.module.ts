@@ -95,7 +95,7 @@ import { AuthModule } from '../Auth/Auth.module';
 import { TenancyModule } from '../Tenancy/Tenancy.module';
 import { LoopsModule } from '../Loops/Loops.module';
 import { AttachmentsModule } from '../Attachments/Attachment.module';
-import { S3Module } from '../S3/S3.module';
+import { StorageModule } from '../Storage/Storage.module';
 import { ExportModule } from '../Export/Export.module';
 import { ImportModule } from '../Import/Import.module';
 import { CreditNotesApplyInvoiceModule } from '../CreditNotesApplyInvoice/CreditNotesApplyInvoice.module';
@@ -273,7 +273,7 @@ import { IdempotencyRetentionModule } from '../Idempotency/IdempotencyRetention.
     PaymentServicesModule,
     LoopsModule,
     AttachmentsModule,
-    S3Module,
+    StorageModule,
     ExportModule,
     ImportModule,
     ResourceModule,

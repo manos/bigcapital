@@ -20,7 +20,7 @@ import { ItemsExportable } from './ItemsExportable.service';
 import { ItemsImportable } from './ItemsImportable.service';
 import { BulkDeleteItemsService } from './BulkDeleteItems.service';
 import { ValidateBulkDeleteItemsService } from './ValidateBulkDeleteItems.service';
-import { S3Module } from '../S3/S3.module';
+import { StorageModule } from '../Storage/Storage.module';
 import { ItemImageProcessor } from './ItemImageProcessor';
 import { AddItemImagesService } from './AddItemImages.service';
 import { DeleteItemImageService } from './DeleteItemImage.service';
@@ -33,7 +33,7 @@ import { LinkItemImagesService } from './LinkItemImages.service';
     TenancyDatabaseModule,
     DynamicListModule,
     InventoryAdjustmentsModule,
-    S3Module,
+    StorageModule,
   ],
   controllers: [ItemsController],
   providers: [
